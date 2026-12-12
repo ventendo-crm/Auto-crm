@@ -28,6 +28,7 @@ import type { DealListItem } from "@/lib/types";
 export type OfferToDealItem = {
   vehicleTitle?: string;
   mileageKm?: number | null;
+  carYear?: number | null;
   description: string;
   equipmentKeys?: string[];
   sourceUrl: string;

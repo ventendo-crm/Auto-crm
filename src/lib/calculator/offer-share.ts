@@ -7,6 +7,8 @@ export const OFFER_DESCRIPTION_MAX = 4000;
 export const OFFER_VEHICLE_TITLE_MAX = 120;
 export const OFFER_SELECTION_TITLE_MAX = 120;
 export const OFFER_MILEAGE_MAX_KM = 9_999_999;
+export const OFFER_CAR_YEAR_MIN = 1980;
+export const OFFER_CAR_YEAR_MAX = 2100;
 export const OFFER_TOKEN_PATTERN = /^[a-f0-9]{48}$/;
 export const DEFAULT_OFFER_LINK_CAPTION_TEMPLATE = 'Расчет автомобиля "{марка}"';
 export const OFFER_LINK_CAPTION_TEMPLATE_MAX = 200;
@@ -14,6 +16,7 @@ export const OFFER_LINK_CAPTION_TEMPLATE_MAX = 200;
 export type PublicCalculatorOfferItem = {
   vehicleTitle: string | null;
   mileageKm: number | null;
+  carYear: number | null;
   description: string;
   equipment: Array<{ key: string; label: string }>;
   sourceUrl: string | null;
@@ -37,6 +40,7 @@ export type CreatedCalculatorOffer = {
 export type OwnedCalculatorOfferItem = {
   vehicleTitle: string | null;
   mileageKm: number | null;
+  carYear: number | null;
   description: string;
   equipmentKeys: string[];
   sourceUrl: string | null;
@@ -81,6 +85,35 @@ export function formatOfferMileageInput(km: number | null | undefined): string {
   const parsed = parseOfferMileageKm(km);
   if (parsed == null) return "";
   return String(parsed).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+}
+
+export function parseOfferCarYear(raw: unknown): number | null {
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    const n = Math.round(raw);
+    if (n < OFFER_CAR_YEAR_MIN || n > OFFER_CAR_YEAR_MAX) return null;
+    return n;
+  }
+  if (typeof raw !== "string") return null;
+  const digits = raw.replace(/\D/g, "").slice(0, 4);
+  if (digits.length !== 4) return null;
+  const n = Number(digits);
+  if (!Number.isFinite(n) || n < OFFER_CAR_YEAR_MIN || n > OFFER_CAR_YEAR_MAX) return null;
+  return n;
+}
+
+export function formatOfferCarYearInput(raw: unknown): string {
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    return parseOfferCarYear(raw) != null ? String(Math.round(raw)) : "";
+  }
+  if (typeof raw !== "string") return "";
+  return raw.replace(/\D/g, "").slice(0, 4);
+}
+
+/** 2024 → «2024 г.» */
+export function formatOfferCarYear(year: number | null | undefined): string | null {
+  const parsed = parseOfferCarYear(year);
+  if (parsed == null) return null;
+  return `${parsed}\u00a0г.`;
 }
 
 export function normalizeOfferShareToken(token: string): string | null {

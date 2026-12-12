@@ -59,6 +59,12 @@ describe("estimateBodyFromCalcInput", () => {
     assert.equal(body.chinaExpensesCny, 12000);
     assert.equal(body.carYear, carYearFromCalculatorAge("under3"));
   });
+
+  it("prefers the offer year over the calculator age bucket", () => {
+    const body = estimateBodyFromCalcInput(sampleInput({ age: "over7" }), 2024);
+    assert.ok(body);
+    assert.equal(body.carYear, 2024);
+  });
 });
 
 describe("parseOfferCalcPayload", () => {
@@ -80,6 +86,7 @@ describe("buildSearchVariantDescription", () => {
     const text = buildSearchVariantDescription({
       vehicleTitle: "Li L9",
       mileageKm: 49000,
+      carYear: 2024,
       equipment: [{ label: "LiDAR" }, { label: "Панорамная крыша" }],
       description: "Один хозяин",
       sourceUrl: "https://example.com/car",
@@ -87,6 +94,7 @@ describe("buildSearchVariantDescription", () => {
       includeTotal: false,
     });
     assert.match(text, /^Li L9/);
+    assert.match(text, /Год выпуска: 2024\sг\./);
     assert.match(text, /Пробег: 49\s000\sкм/);
     assert.match(text, /Комплектация:\n• LiDAR\n• Панорамная крыша/);
     assert.match(text, /Один хозяин/);

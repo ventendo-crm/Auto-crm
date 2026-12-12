@@ -24,6 +24,7 @@ describe("calculator offer meta", () => {
     assert.equal(normalized.items.length, 1);
     assert.equal(normalized.items[0]?.vehicleTitle, "Li L7");
     assert.equal(normalized.items[0]?.mileageKm, null);
+    assert.equal(normalized.items[0]?.carYear, null);
     assert.deepEqual(normalized.items[0]?.equipment, []);
     assert.deepEqual(normalized.items[0]?.photos, ["photo-01.jpg"]);
     assert.equal(normalized.items[0]?.estimateFile, "estimate.jpg");
@@ -41,6 +42,8 @@ describe("calculator offer meta", () => {
       items: [
         {
           vehicleTitle: "Li L7",
+          mileageKm: 12000,
+          carYear: 2024,
           description: "Ultra",
           equipment: [{ key: "awd", label: "Полный привод (4WD / AWD)" }],
           sourceUrl: null,
@@ -65,6 +68,8 @@ describe("calculator offer meta", () => {
       { key: "awd", label: "Полный привод (4WD / AWD)" },
     ]);
     assert.deepEqual(normalized.items[1]?.equipment, []);
+    assert.equal(normalized.items[0]?.carYear, 2024);
+    assert.equal(normalized.items[1]?.carYear, null);
   });
 
   it("rejects unknown meta", () => {

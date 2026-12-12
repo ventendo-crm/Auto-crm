@@ -23,7 +23,9 @@ import {
   OFFER_MAX_TOTAL_BYTES,
   OFFER_SELECTION_TITLE_MAX,
   OFFER_VEHICLE_TITLE_MAX,
+  formatOfferCarYearInput,
   formatOfferMileageInput,
+  parseOfferCarYear,
   parseOfferMileageKm,
   parseOfferShareTokenFromInput,
   resolvePublicOfferAbsoluteUrl,
@@ -43,6 +45,7 @@ const STORAGE_LINK = "crm-offer-link";
 const STORAGE_SELECTION = "crm-offer-selection-title";
 const STORAGE_EQUIPMENT = "crm-offer-equipment";
 const STORAGE_MILEAGE = "crm-offer-mileage";
+const STORAGE_CAR_YEAR = "crm-offer-car-year";
 const STORAGE_LAST_TOKEN = "crm-offer-last-token";
 
 async function fileFromOfferUrl(url: string, fileName: string): Promise<File> {
@@ -75,6 +78,7 @@ type OfferVariant = {
   id: string;
   vehicleTitle: string;
   mileageKm: number | null;
+  carYearDigits: string;
   description: string;
   equipmentKeys: string[];
   sourceUrl: string;
@@ -141,6 +145,7 @@ function createVariant(overrides: Partial<OfferVariant> = {}): OfferVariant {
     id: createVariantId(),
     vehicleTitle: "",
     mileageKm: null,
+    carYearDigits: "",
     description: "",
     equipmentKeys: [],
     sourceUrl: "",
@@ -157,6 +162,7 @@ function variantHasContent(variant: OfferVariant, isActive: boolean, captureApi:
   return Boolean(
     variant.vehicleTitle.trim() ||
       variant.mileageKm != null ||
+      parseOfferCarYear(variant.carYearDigits) != null ||
       variant.description.trim() ||
       variant.equipmentKeys.length > 0 ||
       variant.sourceUrl.trim() ||
@@ -283,6 +289,7 @@ export function CalculatorOfferWorkspace() {
       const storedDescription = sessionStorage.getItem(STORAGE_DESCRIPTION) ?? "";
       const storedLink = sessionStorage.getItem(STORAGE_LINK) ?? "";
       const storedMileage = parseOfferMileageKm(sessionStorage.getItem(STORAGE_MILEAGE));
+      const storedYear = formatOfferCarYearInput(sessionStorage.getItem(STORAGE_CAR_YEAR) ?? "");
       let storedEquipment: string[] = [];
       try {
         storedEquipment = JSON.parse(sessionStorage.getItem(STORAGE_EQUIPMENT) ?? "[]") as string[];
@@ -293,7 +300,14 @@ export function CalculatorOfferWorkspace() {
       setSelectionTitle(sessionStorage.getItem(STORAGE_SELECTION) ?? "");
       const lastToken = sessionStorage.getItem(STORAGE_LAST_TOKEN) ?? "";
       if (lastToken) setOpenLinkInput(lastToken);
-      if (storedTitle || storedDescription || storedLink || storedEquipment.length > 0 || storedMileage != null) {
+      if (
+        storedTitle ||
+        storedDescription ||
+        storedLink ||
+        storedEquipment.length > 0 ||
+        storedMileage != null ||
+        storedYear
+      ) {
         setVariants((current) =>
           current.map((variant, index) =>
             index === 0
@@ -301,6 +315,7 @@ export function CalculatorOfferWorkspace() {
                   ...variant,
                   vehicleTitle: storedTitle,
                   mileageKm: storedMileage,
+                  carYearDigits: storedYear,
                   description: storedDescription,
                   equipmentKeys: storedEquipment.filter((key) => typeof key === "string"),
                   sourceUrl: storedLink,
@@ -320,6 +335,7 @@ export function CalculatorOfferWorkspace() {
       sessionStorage.setItem(STORAGE_SELECTION, selectionTitle);
       sessionStorage.setItem(STORAGE_TITLE, first?.vehicleTitle ?? "");
       sessionStorage.setItem(STORAGE_MILEAGE, first?.mileageKm != null ? String(first.mileageKm) : "");
+      sessionStorage.setItem(STORAGE_CAR_YEAR, first?.carYearDigits ?? "");
       sessionStorage.setItem(STORAGE_DESCRIPTION, first?.description ?? "");
       sessionStorage.setItem(STORAGE_EQUIPMENT, JSON.stringify(first?.equipmentKeys ?? []));
       sessionStorage.setItem(STORAGE_LINK, first?.sourceUrl ?? "");
@@ -563,6 +579,7 @@ export function CalculatorOfferWorkspace() {
       items: items.map((item) => ({
         vehicleTitle: item.vehicleTitle,
         mileageKm: item.mileageKm,
+        carYear: parseOfferCarYear(item.carYearDigits),
         description: item.description,
         equipmentKeys: item.equipmentKeys,
         sourceUrl: item.sourceUrl,
@@ -614,6 +631,7 @@ export function CalculatorOfferWorkspace() {
       items: items.map((item) => ({
         vehicleTitle: item.vehicleTitle,
         mileageKm: item.mileageKm,
+        carYear: parseOfferCarYear(item.carYearDigits),
         description: item.description,
         equipmentKeys: item.equipmentKeys,
         sourceUrl: item.sourceUrl,
@@ -660,6 +678,7 @@ export function CalculatorOfferWorkspace() {
         const previewText = buildOfferShareText({
           vehicleTitle: only.vehicleTitle,
           mileageKm: only.mileageKm,
+          carYear: parseOfferCarYear(only.carYearDigits),
           description: only.description,
           equipment: snapshotOfferEquipment(only.equipmentKeys, equipmentGroups),
           sourceUrl: only.sourceUrl,
@@ -769,6 +788,7 @@ export function CalculatorOfferWorkspace() {
           return createVariant({
             vehicleTitle: item.vehicleTitle ?? "",
             mileageKm: item.mileageKm,
+            carYearDigits: item.carYear != null ? String(item.carYear) : "",
             description: item.description,
             equipmentKeys: item.equipmentKeys,
             sourceUrl: item.sourceUrl ?? "",
@@ -1033,6 +1053,18 @@ export function CalculatorOfferWorkspace() {
           </div>
 
           <div className="space-y-2">
+            <Label htmlFor="offer-car-year">Год выпуска</Label>
+            <Input
+              id="offer-car-year"
+              inputMode="numeric"
+              value={active.carYearDigits}
+              onChange={(event) => updateActive({ carYearDigits: formatOfferCarYearInput(event.target.value) })}
+              placeholder="2024"
+              maxLength={4}
+            />
+          </div>
+
+          <div className="space-y-2">
             <Label htmlFor="offer-mileage">Пробег</Label>
             <Input
               id="offer-mileage"
@@ -1221,6 +1253,7 @@ export function CalculatorOfferWorkspace() {
               return collectFilledItems(list).map((item) => ({
                 vehicleTitle: item.vehicleTitle,
                 mileageKm: item.mileageKm,
+                carYear: parseOfferCarYear(item.carYearDigits),
                 description: item.description,
                 equipmentKeys: item.equipmentKeys,
                 sourceUrl: item.sourceUrl,
