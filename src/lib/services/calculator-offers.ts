@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "crypto";
 import { createReadStream } from "fs";
-import { mkdir, readdir, readFile, rm, stat, writeFile } from "fs/promises";
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "fs/promises";
 import path from "path";
 import { Readable } from "stream";
 import { parseOfferEquipmentKeys, snapshotOfferEquipment } from "@/lib/calculator/offer-equipment";
@@ -25,6 +25,7 @@ import {
   publicOfferFilePath,
   publicOfferPath,
   sanitizeOfferHttpUrl,
+  type OwnedCalculatorOffer,
   type PublicCalculatorOffer,
   type PublicCalculatorOfferItem,
 } from "@/lib/calculator/offer-share";
@@ -53,7 +54,7 @@ export function createOfferToken(): string {
 }
 
 function hashOfferToken(token: string): string {
-  return createHash("sha256").update(token.trim()).digest("hex");
+  return createHash("sha256").update(token.trim().toLowerCase()).digest("hex");
 }
 
 function offersRootDir(): string {
@@ -230,10 +231,7 @@ function allowedFilesFromMeta(meta: OfferMetaV2): Set<string> {
   return allowed;
 }
 
-export async function createCalculatorOffer(
-  user: AuthUser,
-  formData: FormData,
-): Promise<{ token: string; expiresAt: string }> {
+function parseOfferForm(formData: FormData): { selectionTitle: string; items: ParsedOfferItem[] } {
   const selectionTitle = String(formData.get("selectionTitle") ?? "")
     .trim()
     .slice(0, OFFER_SELECTION_TITLE_MAX);
@@ -254,6 +252,68 @@ export async function createCalculatorOffer(
     throw new Error("Слишком большой набор файлов — уберите часть фото");
   }
 
+  return { selectionTitle, items };
+}
+
+async function materializeOfferDir(params: {
+  dir: string;
+  companyId: string;
+  companyName: string;
+  createdByUserId: string;
+  createdAt: string;
+  selectionTitle: string;
+  items: ParsedOfferItem[];
+  equipmentGroups: Parameters<typeof snapshotOfferEquipment>[1];
+}): Promise<OfferMetaV2> {
+  await mkdir(params.dir, { recursive: true });
+
+  const savedItems: OfferItemMeta[] = [];
+  for (const [itemIndex, item] of params.items.entries()) {
+    const prefix = `i${String(itemIndex + 1).padStart(2, "0")}-`;
+    const savedPhotos: string[] = [];
+    for (const [photoIndex, photo] of item.photos.entries()) {
+      const mime = photo.type || guessUploadContentType(photo.name);
+      const ext = extensionForMime(mime);
+      const fileName = `${prefix}photo-${String(photoIndex + 1).padStart(2, "0")}.${ext}`;
+      assertSafeOfferFileName(fileName);
+      await writeFile(path.join(params.dir, fileName), Buffer.from(await photo.arrayBuffer()));
+      savedPhotos.push(fileName);
+    }
+
+    let estimateFile: string | null = null;
+    if (item.estimate) {
+      estimateFile = `${prefix}estimate.jpg`;
+      assertSafeOfferFileName(estimateFile);
+      await writeFile(path.join(params.dir, estimateFile), Buffer.from(await item.estimate.arrayBuffer()));
+    }
+
+    savedItems.push({
+      vehicleTitle: item.vehicleTitle || null,
+      mileageKm: item.mileageKm,
+      description: item.description,
+      equipment: snapshotOfferEquipment(item.equipmentKeys, params.equipmentGroups),
+      sourceUrl: item.sourceUrl,
+      totalLabel: item.totalLabel,
+      photos: savedPhotos,
+      estimateFile,
+    });
+  }
+
+  const meta: OfferMetaV2 = {
+    version: 2,
+    companyId: params.companyId,
+    companyName: params.companyName,
+    createdByUserId: params.createdByUserId,
+    createdAt: params.createdAt,
+    expiresAt: new Date(Date.now() + OFFER_TTL_MS).toISOString(),
+    selectionTitle: params.selectionTitle || null,
+    items: savedItems,
+  };
+  await writeFile(path.join(params.dir, "meta.json"), JSON.stringify(meta), "utf8");
+  return meta;
+}
+
+async function resolveOfferCompany(user: AuthUser) {
   const [company, workspace] = await Promise.all([
     prisma.company.findUnique({
       where: { id: user.companyId },
@@ -264,60 +324,92 @@ export async function createCalculatorOffer(
   if (!company) {
     throw new Error("Not found");
   }
+  return { company, workspace };
+}
 
+export async function createCalculatorOffer(
+  user: AuthUser,
+  formData: FormData,
+): Promise<{ token: string; expiresAt: string }> {
+  const parsed = parseOfferForm(formData);
+  const { company, workspace } = await resolveOfferCompany(user);
   const token = createOfferToken();
-  const dir = offerDirForToken(token);
-  await mkdir(dir, { recursive: true });
-
-  const savedItems: OfferItemMeta[] = [];
-  for (const [itemIndex, item] of items.entries()) {
-    const prefix = `i${String(itemIndex + 1).padStart(2, "0")}-`;
-    const savedPhotos: string[] = [];
-    for (const [photoIndex, photo] of item.photos.entries()) {
-      const mime = photo.type || guessUploadContentType(photo.name);
-      const ext = extensionForMime(mime);
-      const fileName = `${prefix}photo-${String(photoIndex + 1).padStart(2, "0")}.${ext}`;
-      assertSafeOfferFileName(fileName);
-      await writeFile(path.join(dir, fileName), Buffer.from(await photo.arrayBuffer()));
-      savedPhotos.push(fileName);
-    }
-
-    let estimateFile: string | null = null;
-    if (item.estimate) {
-      estimateFile = `${prefix}estimate.jpg`;
-      assertSafeOfferFileName(estimateFile);
-      await writeFile(path.join(dir, estimateFile), Buffer.from(await item.estimate.arrayBuffer()));
-    }
-
-    savedItems.push({
-      vehicleTitle: item.vehicleTitle || null,
-      mileageKm: item.mileageKm,
-      description: item.description,
-      equipment: snapshotOfferEquipment(item.equipmentKeys, workspace.offerEquipmentGroups),
-      sourceUrl: item.sourceUrl,
-      totalLabel: item.totalLabel,
-      photos: savedPhotos,
-      estimateFile,
-    });
-  }
-
-  const createdAt = new Date();
-  const expiresAt = new Date(createdAt.getTime() + OFFER_TTL_MS);
-  const meta: OfferMetaV2 = {
-    version: 2,
+  const meta = await materializeOfferDir({
+    dir: offerDirForToken(token),
     companyId: user.companyId,
     companyName: company.name,
     createdByUserId: user.id,
-    createdAt: createdAt.toISOString(),
-    expiresAt: expiresAt.toISOString(),
-    selectionTitle: selectionTitle || null,
-    items: savedItems,
-  };
-  await writeFile(path.join(dir, "meta.json"), JSON.stringify(meta), "utf8");
+    createdAt: new Date().toISOString(),
+    selectionTitle: parsed.selectionTitle,
+    items: parsed.items,
+    equipmentGroups: workspace.offerEquipmentGroups,
+  });
+  void pruneExpiredOffers();
+  return { token, expiresAt: meta.expiresAt };
+}
+
+export async function updateCalculatorOffer(
+  user: AuthUser,
+  token: string,
+  formData: FormData,
+): Promise<{ token: string; expiresAt: string }> {
+  const existing = await loadOwnedOfferMeta(user, token);
+  const parsed = parseOfferForm(formData);
+  const { company, workspace } = await resolveOfferCompany(user);
+  const dir = offerDirForToken(token);
+  const staging = `${dir}.staging-${randomBytes(4).toString("hex")}`;
+  const backup = `${dir}.backup-${randomBytes(4).toString("hex")}`;
+
+  let meta: OfferMetaV2;
+  try {
+    meta = await materializeOfferDir({
+      dir: staging,
+      companyId: user.companyId,
+      companyName: company.name,
+      createdByUserId: existing.createdByUserId,
+      createdAt: existing.createdAt,
+      selectionTitle: parsed.selectionTitle,
+      items: parsed.items,
+      equipmentGroups: workspace.offerEquipmentGroups,
+    });
+    await rename(dir, backup);
+    try {
+      await rename(staging, dir);
+    } catch (error) {
+      await rename(backup, dir).catch(() => undefined);
+      throw error;
+    }
+    await rm(backup, { recursive: true, force: true });
+  } catch (error) {
+    await rm(staging, { recursive: true, force: true }).catch(() => undefined);
+    throw error;
+  }
 
   void pruneExpiredOffers();
-
   return { token, expiresAt: meta.expiresAt };
+}
+
+export async function getOwnedCalculatorOffer(
+  user: AuthUser,
+  token: string,
+): Promise<OwnedCalculatorOffer> {
+  const meta = await loadOwnedOfferMeta(user, token);
+  const normalized = token.trim().toLowerCase();
+  return {
+    token: normalized,
+    expiresAt: meta.expiresAt,
+    selectionTitle: meta.selectionTitle?.trim() ? meta.selectionTitle.trim() : null,
+    items: meta.items.map((item) => ({
+      vehicleTitle: item.vehicleTitle?.trim() ? item.vehicleTitle.trim() : null,
+      mileageKm: item.mileageKm,
+      description: item.description,
+      equipmentKeys: item.equipment.map((entry) => entry.key),
+      sourceUrl: item.sourceUrl,
+      totalLabel: item.totalLabel,
+      photoUrls: item.photos.map((fileName) => publicOfferFilePath(normalized, fileName)),
+      estimateUrl: item.estimateFile ? publicOfferFilePath(normalized, item.estimateFile) : null,
+    })),
+  };
 }
 
 export async function getPublicCalculatorOffer(token: string): Promise<PublicCalculatorOffer> {

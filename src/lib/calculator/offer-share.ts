@@ -34,6 +34,24 @@ export type CreatedCalculatorOffer = {
   expiresAt: string;
 };
 
+export type OwnedCalculatorOfferItem = {
+  vehicleTitle: string | null;
+  mileageKm: number | null;
+  description: string;
+  equipmentKeys: string[];
+  sourceUrl: string | null;
+  totalLabel: string | null;
+  photoUrls: string[];
+  estimateUrl: string | null;
+};
+
+export type OwnedCalculatorOffer = {
+  token: string;
+  expiresAt: string;
+  selectionTitle: string | null;
+  items: OwnedCalculatorOfferItem[];
+};
+
 export function parseOfferMileageKm(raw: unknown): number | null {
   if (typeof raw === "number" && Number.isFinite(raw)) {
     const n = Math.round(raw);
@@ -65,8 +83,46 @@ export function formatOfferMileageInput(km: number | null | undefined): string {
   return String(parsed).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 }
 
+export function normalizeOfferShareToken(token: string): string | null {
+  const value = token.trim().toLowerCase();
+  return OFFER_TOKEN_PATTERN.test(value) ? value : null;
+}
+
 export function isOfferShareToken(token: string): boolean {
-  return OFFER_TOKEN_PATTERN.test(token.trim());
+  return Boolean(normalizeOfferShareToken(token));
+}
+
+/** Токен из сырой строки: 48 hex, `/o/…` или полная ссылка. */
+export function parseOfferShareTokenFromInput(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  const direct = normalizeOfferShareToken(trimmed);
+  if (direct) return direct;
+
+  const fromPath = (pathname: string): string | null => {
+    const match = pathname.match(/\/o\/([a-f0-9]{48})(?:\/|$)/i);
+    return match ? normalizeOfferShareToken(match[1]) : null;
+  };
+
+  try {
+    const fromAbsolute = fromPath(new URL(trimmed).pathname);
+    if (fromAbsolute) return fromAbsolute;
+  } catch {
+    // не абсолютный URL
+  }
+
+  const pathOnly = trimmed.split(/[?#]/, 1)[0] ?? trimmed;
+  if (pathOnly.startsWith("/")) {
+    const fromRelative = fromPath(pathOnly);
+    if (fromRelative) return fromRelative;
+  }
+
+  const embedded = trimmed.match(/(?:^|\/)o\/([a-f0-9]{48})(?:\/|$|[?#])/i);
+  if (embedded) return normalizeOfferShareToken(embedded[1]);
+
+  const hex = trimmed.match(/\b([a-f0-9]{48})\b/i);
+  return hex ? normalizeOfferShareToken(hex[1]) : null;
 }
 
 export function publicOfferPath(token: string): string {
