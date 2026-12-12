@@ -3,6 +3,7 @@
 import { ClipboardPaste, Copy, FolderOpen, ImagePlus, Loader2, Plus, RefreshCw, RotateCcw, Send, Share2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { AddOfferToDealButton } from "@/components/calculator/add-offer-to-deal-button";
 import {
   CustomsCalculator,
   type CalculatorCaptureApi,
@@ -161,6 +162,8 @@ function variantHasContent(variant: OfferVariant, isActive: boolean, captureApi:
       variant.sourceUrl.trim() ||
       variant.photos.length > 0 ||
       variant.estimateFile ||
+      variant.calcInput ||
+      variant.totalLabel ||
       (isActive && captureApi?.canCapture()),
   );
 }
@@ -1208,16 +1211,37 @@ export function CalculatorOfferWorkspace() {
             </div>
           </div>
         )}
-        <Button
-          type="button"
-          variant="brand"
-          className="h-12 w-full shadow-lg"
-          disabled={busy}
-          onClick={() => void handleShare()}
-        >
-          {sharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
-          Поделиться
-        </Button>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <AddOfferToDealButton
+            disabled={busy}
+            selectionTitle={selectionTitle}
+            collectItems={async () => {
+              const list = await snapshotActive();
+              setVariants(list);
+              return collectFilledItems(list).map((item) => ({
+                vehicleTitle: item.vehicleTitle,
+                mileageKm: item.mileageKm,
+                description: item.description,
+                equipmentKeys: item.equipmentKeys,
+                sourceUrl: item.sourceUrl,
+                totalLabel: item.totalLabel,
+                photos: item.photos.map((photo) => photo.file),
+                estimate: item.estimateFile,
+                calc: item.calcInput,
+              }));
+            }}
+          />
+          <Button
+            type="button"
+            variant="brand"
+            className="h-12 w-full shadow-lg"
+            disabled={busy}
+            onClick={() => void handleShare()}
+          >
+            {sharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
+            Поделиться
+          </Button>
+        </div>
       </div>
     </div>
   );

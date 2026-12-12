@@ -70,6 +70,44 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return json.data as T;
 }
 
+type CalculatorOfferFormItem = {
+  vehicleTitle?: string;
+  mileageKm?: number | null;
+  description: string;
+  equipmentKeys?: string[];
+  sourceUrl: string;
+  totalLabel?: string | null;
+  photos: File[];
+  estimate?: File | null;
+  calc?: import("@/lib/customs-calculator").CustomsCalculatorInput | null;
+};
+
+function appendCalculatorOfferForm(input: {
+  selectionTitle?: string;
+  dealId?: string;
+  items: CalculatorOfferFormItem[];
+}) {
+  const formData = new FormData();
+  if (input.selectionTitle) formData.append("selectionTitle", input.selectionTitle);
+  if (input.dealId) formData.append("dealId", input.dealId);
+  input.items.forEach((item, index) => {
+    if (item.vehicleTitle) formData.append(`vehicleTitle-${index}`, item.vehicleTitle);
+    if (item.mileageKm != null) formData.append(`mileageKm-${index}`, String(item.mileageKm));
+    formData.append(`description-${index}`, item.description);
+    if (item.equipmentKeys?.length) {
+      formData.append(`equipment-${index}`, JSON.stringify(item.equipmentKeys));
+    }
+    formData.append(`sourceUrl-${index}`, item.sourceUrl);
+    if (item.totalLabel) formData.append(`totalLabel-${index}`, item.totalLabel);
+    for (const photo of item.photos) {
+      formData.append(`photos-${index}`, photo);
+    }
+    if (item.estimate) formData.append(`estimate-${index}`, item.estimate);
+    if (item.calc) formData.append(`calc-${index}`, JSON.stringify(item.calc));
+  });
+  return formData;
+}
+
 export const api = {
   auth: {
     login: (email: string, password: string, companySlug?: string) =>
@@ -676,33 +714,9 @@ export const api = {
   calculatorOffers: {
     create: async (input: {
       selectionTitle?: string;
-      items: Array<{
-        vehicleTitle?: string;
-        mileageKm?: number | null;
-        description: string;
-        equipmentKeys?: string[];
-        sourceUrl: string;
-        totalLabel?: string | null;
-        photos: File[];
-        estimate?: File | null;
-      }>;
+      items: CalculatorOfferFormItem[];
     }) => {
-      const formData = new FormData();
-      if (input.selectionTitle) formData.append("selectionTitle", input.selectionTitle);
-      input.items.forEach((item, index) => {
-        if (item.vehicleTitle) formData.append(`vehicleTitle-${index}`, item.vehicleTitle);
-        if (item.mileageKm != null) formData.append(`mileageKm-${index}`, String(item.mileageKm));
-        formData.append(`description-${index}`, item.description);
-        if (item.equipmentKeys?.length) {
-          formData.append(`equipment-${index}`, JSON.stringify(item.equipmentKeys));
-        }
-        formData.append(`sourceUrl-${index}`, item.sourceUrl);
-        if (item.totalLabel) formData.append(`totalLabel-${index}`, item.totalLabel);
-        for (const photo of item.photos) {
-          formData.append(`photos-${index}`, photo);
-        }
-        if (item.estimate) formData.append(`estimate-${index}`, item.estimate);
-      });
+      const formData = appendCalculatorOfferForm(input);
 
       const response = await fetch("/api/calculator/offers", {
         method: "POST",
@@ -727,34 +741,10 @@ export const api = {
       token: string,
       input: {
         selectionTitle?: string;
-        items: Array<{
-          vehicleTitle?: string;
-          mileageKm?: number | null;
-          description: string;
-          equipmentKeys?: string[];
-          sourceUrl: string;
-          totalLabel?: string | null;
-          photos: File[];
-          estimate?: File | null;
-        }>;
+        items: CalculatorOfferFormItem[];
       },
     ) => {
-      const formData = new FormData();
-      if (input.selectionTitle) formData.append("selectionTitle", input.selectionTitle);
-      input.items.forEach((item, index) => {
-        if (item.vehicleTitle) formData.append(`vehicleTitle-${index}`, item.vehicleTitle);
-        if (item.mileageKm != null) formData.append(`mileageKm-${index}`, String(item.mileageKm));
-        formData.append(`description-${index}`, item.description);
-        if (item.equipmentKeys?.length) {
-          formData.append(`equipment-${index}`, JSON.stringify(item.equipmentKeys));
-        }
-        formData.append(`sourceUrl-${index}`, item.sourceUrl);
-        if (item.totalLabel) formData.append(`totalLabel-${index}`, item.totalLabel);
-        for (const photo of item.photos) {
-          formData.append(`photos-${index}`, photo);
-        }
-        if (item.estimate) formData.append(`estimate-${index}`, item.estimate);
-      });
+      const formData = appendCalculatorOfferForm(input);
 
       const response = await fetch(`/api/calculator/offers/${token}`, {
         method: "PUT",
@@ -768,6 +758,33 @@ export const api = {
       };
       if (!response.ok || !json.success || !json.data) {
         throw new Error(json.error ?? "Не удалось обновить ссылку");
+      }
+      return json.data;
+    },
+    addToDeal: async (input: {
+      dealId: string;
+      selectionTitle?: string;
+      items: CalculatorOfferFormItem[];
+    }) => {
+      const formData = appendCalculatorOfferForm(input);
+      const response = await fetch("/api/calculator/offers/add-to-deal", {
+        method: "POST",
+        credentials: "include",
+        body: formData,
+      });
+      const json = (await response.json()) as {
+        success?: boolean;
+        data?: {
+          dealId: string;
+          createdCount: number;
+          withEstimateCount: number;
+          photosImported: number;
+          entryIds: string[];
+        };
+        error?: string;
+      };
+      if (!response.ok || !json.success || !json.data) {
+        throw new Error(json.error ?? "Не удалось добавить в сделку");
       }
       return json.data;
     },
