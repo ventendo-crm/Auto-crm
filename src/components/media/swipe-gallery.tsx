@@ -8,8 +8,10 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
   DialogTitle,
+  LIGHTBOX_CLOSE_CLASS,
+  LIGHTBOX_DIALOG_CLASS,
+  LIGHTBOX_OVERLAY_CLASS,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
@@ -283,35 +285,42 @@ export function SwipeGallery({
         }}
       >
         {lightbox ? (
-          <DialogContent className="z-[100] flex h-[100dvh] w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:h-[96dvh] sm:max-w-6xl sm:rounded-xl">
-            <DialogHeader className="shrink-0 border-b px-3 py-2 sm:px-4">
-              <DialogTitle className="pr-8 text-sm">
-                {currentLabel}
-                {slides.length > 1 ? ` · ${index + 1} из ${slides.length}` : ""}
-              </DialogTitle>
-            </DialogHeader>
+          <DialogContent
+            overlayClassName={LIGHTBOX_OVERLAY_CLASS}
+            closeClassName={LIGHTBOX_CLOSE_CLASS}
+            className={LIGHTBOX_DIALOG_CLASS}
+          >
+            <DialogTitle className="sr-only">
+              {currentLabel}
+              {slides.length > 1 ? ` · ${index + 1} из ${slides.length}` : ""}
+            </DialogTitle>
             <div className="relative flex min-h-0 w-full flex-1 bg-black">
+              {slides.length > 1 ? (
+                <p className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 text-xs text-white/80">
+                  {index + 1} / {slides.length}
+                </p>
+              ) : null}
               {slides.length > 1 && (
                 <>
                   <Button
                     type="button"
-                    variant="secondary"
+                    variant="ghost"
                     size="icon"
-                    className="absolute left-1 top-1/2 z-10 -translate-y-1/2 bg-background/80 shadow-md sm:left-3"
+                    className="absolute left-1 top-1/2 z-10 -translate-y-1/2 text-white hover:bg-white/15 hover:text-white sm:left-3"
                     disabled={index <= 0}
                     onClick={() => goTo(index - 1)}
                   >
-                    <ChevronLeft className="h-5 w-5" />
+                    <ChevronLeft className="h-6 w-6" />
                   </Button>
                   <Button
                     type="button"
-                    variant="secondary"
+                    variant="ghost"
                     size="icon"
-                    className="absolute right-1 top-1/2 z-10 -translate-y-1/2 bg-background/80 shadow-md sm:right-3"
+                    className="absolute right-1 top-1/2 z-10 -translate-y-1/2 text-white hover:bg-white/15 hover:text-white sm:right-3"
                     disabled={index >= slides.length - 1}
                     onClick={() => goTo(index + 1)}
                   >
-                    <ChevronRight className="h-5 w-5" />
+                    <ChevronRight className="h-6 w-6" />
                   </Button>
                 </>
               )}
@@ -336,6 +345,7 @@ export function SwipeGallery({
                         src={slide.src}
                         alt={slide.label ?? ""}
                         active={slideIndex === index}
+                        fill
                       />
                     )}
                   </div>

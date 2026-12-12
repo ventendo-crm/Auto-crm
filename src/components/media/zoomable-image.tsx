@@ -21,10 +21,11 @@ interface ZoomableImageProps {
   src: string;
   alt: string;
   active?: boolean;
+  fill?: boolean;
   onSwipe?: (direction: "prev" | "next") => void;
 }
 
-export function ZoomableImage({ src, alt, active = true, onSwipe }: ZoomableImageProps) {
+export function ZoomableImage({ src, alt, active = true, fill = false, onSwipe }: ZoomableImageProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -267,11 +268,12 @@ export function ZoomableImage({ src, alt, active = true, onSwipe }: ZoomableImag
   const canZoomIn = scale < MAX_SCALE - 0.01;
 
   return (
-    <div className="relative flex w-full min-w-0 flex-col items-center">
+    <div className={cn("relative flex w-full min-w-0 flex-col items-center", fill && "h-full")}>
       <div
         ref={containerRef}
         className={cn(
-          "relative flex h-[70dvh] w-full min-w-0 items-center justify-center overflow-hidden",
+          "relative flex w-full min-w-0 items-center justify-center overflow-hidden",
+          fill ? "h-full min-h-0" : "h-[70dvh]",
           scale > 1 ? "touch-none" : "touch-pan-x",
           scale > 1 ? (dragging ? "cursor-grabbing" : "cursor-grab") : "cursor-zoom-in",
         )}
@@ -299,26 +301,38 @@ export function ZoomableImage({ src, alt, active = true, onSwipe }: ZoomableImag
       </div>
 
       {active ? (
-      <div className="pointer-events-none absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-full border bg-background/90 p-1 shadow-md backdrop-blur">
+      <div
+        className={cn(
+          "pointer-events-none absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-full p-1 backdrop-blur",
+          fill
+            ? "bottom-3 border-0 bg-black/50 text-white shadow-none"
+            : "border bg-background/90 shadow-md",
+        )}
+      >
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="pointer-events-auto h-8 w-8"
+          className={cn("pointer-events-auto h-8 w-8", fill && "text-white hover:bg-white/15 hover:text-white")}
           disabled={!canZoomOut}
           onClick={() => zoomBy(-ZOOM_STEP)}
           aria-label="Уменьшить"
         >
           <Minus className="h-4 w-4" />
         </Button>
-        <span className="min-w-12 text-center text-xs tabular-nums text-muted-foreground">
+        <span
+          className={cn(
+            "min-w-12 text-center text-xs tabular-nums",
+            fill ? "text-white/80" : "text-muted-foreground",
+          )}
+        >
           {percent}%
         </span>
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="pointer-events-auto h-8 w-8"
+          className={cn("pointer-events-auto h-8 w-8", fill && "text-white hover:bg-white/15 hover:text-white")}
           disabled={!canZoomIn}
           onClick={() => zoomBy(ZOOM_STEP)}
           aria-label="Увеличить"
@@ -329,7 +343,7 @@ export function ZoomableImage({ src, alt, active = true, onSwipe }: ZoomableImag
           type="button"
           variant="ghost"
           size="icon"
-          className="pointer-events-auto h-8 w-8"
+          className={cn("pointer-events-auto h-8 w-8", fill && "text-white hover:bg-white/15 hover:text-white")}
           disabled={!canZoomOut}
           onClick={reset}
           aria-label="Сбросить масштаб"
