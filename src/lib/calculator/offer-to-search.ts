@@ -1,5 +1,5 @@
 import { formatOfferEquipmentLines } from "@/lib/calculator/offer-equipment";
-import { formatOfferMileageKm } from "@/lib/calculator/offer-share";
+import { formatOfferCarYear, formatOfferMileageKm, parseOfferCarYear } from "@/lib/calculator/offer-share";
 import type { CustomsCalculatorInput } from "@/lib/customs-calculator";
 import type { CarAge } from "@/lib/customs-calculator/rates";
 import { upsertVariantCustomsEstimateSchema } from "@/lib/validators/variant-customs-estimate";
@@ -33,6 +33,7 @@ export function carYearFromCalculatorAge(age: CarAge, nowYear = new Date().getFu
 
 export function estimateBodyFromCalcInput(
   input: CustomsCalculatorInput | null | undefined,
+  carYear?: number | null,
 ): OfferSearchEstimateBody | null {
   if (!input) return null;
   if (!(input.price > 0) || !(input.powerHp > 0)) return null;
@@ -45,7 +46,7 @@ export function estimateBodyFromCalcInput(
     currency: input.currency,
     powerHp,
     volumeCc,
-    carYear: carYearFromCalculatorAge(input.age),
+    carYear: parseOfferCarYear(carYear) ?? carYearFromCalculatorAge(input.age),
     vehicleCategory: input.vehicleCategory,
     engine: input.engine,
     gvwKg: input.gvwKg,
@@ -61,7 +62,10 @@ export function estimateBodyFromCalcInput(
   };
 }
 
-export function parseOfferCalcPayload(raw: unknown): OfferSearchEstimateBody | null {
+export function parseOfferCalcPayload(
+  raw: unknown,
+  carYear?: number | null,
+): OfferSearchEstimateBody | null {
   if (raw == null) return null;
   let value: unknown = raw;
   if (typeof raw === "string") {
@@ -74,7 +78,7 @@ export function parseOfferCalcPayload(raw: unknown): OfferSearchEstimateBody | n
     }
   }
   if (!value || typeof value !== "object") return null;
-  const body = estimateBodyFromCalcInput(value as CustomsCalculatorInput);
+  const body = estimateBodyFromCalcInput(value as CustomsCalculatorInput, carYear);
   if (!body) return null;
   const parsed = upsertVariantCustomsEstimateSchema.safeParse(body);
   return parsed.success ? parsed.data : null;
@@ -83,6 +87,7 @@ export function parseOfferCalcPayload(raw: unknown): OfferSearchEstimateBody | n
 export function buildSearchVariantDescription(input: {
   vehicleTitle?: string | null;
   mileageKm?: number | null;
+  carYear?: number | null;
   equipment?: Array<{ label: string }> | null;
   description?: string | null;
   sourceUrl?: string | null;
@@ -92,6 +97,9 @@ export function buildSearchVariantDescription(input: {
   const parts: string[] = [];
   const title = input.vehicleTitle?.trim();
   if (title) parts.push(title);
+
+  const year = formatOfferCarYear(input.carYear);
+  if (year) parts.push(`Год выпуска: ${year}`);
 
   const mileage = formatOfferMileageKm(input.mileageKm);
   if (mileage) parts.push(`Пробег: ${mileage}`);

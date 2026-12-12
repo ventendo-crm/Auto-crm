@@ -73,10 +73,11 @@ export async function addCalculatorOfferToDeal(
   let withEstimateCount = 0;
 
   for (const item of parsed.items) {
-    const estimateBody = parseOfferCalcPayload(item.calcJson);
+    const estimateBody = parseOfferCalcPayload(item.calcJson, item.carYear);
     const description = buildSearchVariantDescription({
       vehicleTitle: item.vehicleTitle,
       mileageKm: item.mileageKm,
+      carYear: item.carYear,
       equipment: snapshotOfferEquipment(item.equipmentKeys, workspace.offerEquipmentGroups),
       description: item.description,
       sourceUrl: item.sourceUrl,

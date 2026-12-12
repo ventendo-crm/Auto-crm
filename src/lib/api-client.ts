@@ -73,6 +73,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 type CalculatorOfferFormItem = {
   vehicleTitle?: string;
   mileageKm?: number | null;
+  carYear?: number | null;
   description: string;
   equipmentKeys?: string[];
   sourceUrl: string;
@@ -93,6 +94,7 @@ function appendCalculatorOfferForm(input: {
   input.items.forEach((item, index) => {
     if (item.vehicleTitle) formData.append(`vehicleTitle-${index}`, item.vehicleTitle);
     if (item.mileageKm != null) formData.append(`mileageKm-${index}`, String(item.mileageKm));
+    if (item.carYear != null) formData.append(`carYear-${index}`, String(item.carYear));
     formData.append(`description-${index}`, item.description);
     if (item.equipmentKeys?.length) {
       formData.append(`equipment-${index}`, JSON.stringify(item.equipmentKeys));

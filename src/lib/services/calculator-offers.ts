@@ -21,6 +21,7 @@ import {
   OFFER_VEHICLE_TITLE_MAX,
   buildSelectionLinkCaption,
   isOfferShareToken,
+  parseOfferCarYear,
   parseOfferMileageKm,
   publicOfferFilePath,
   publicOfferPath,
@@ -81,6 +82,7 @@ async function readOfferMeta(dir: string): Promise<OfferMetaV2> {
 function itemHasContent(item: {
   vehicleTitle?: string | null;
   mileageKm: number | null;
+  carYear?: number | null;
   description: string;
   equipmentKeys: unknown[];
   sourceUrl: string | null;
@@ -91,6 +93,7 @@ function itemHasContent(item: {
   return Boolean(
     item.vehicleTitle?.trim() ||
       item.mileageKm != null ||
+      item.carYear != null ||
       item.description.trim() ||
       item.equipmentKeys.length > 0 ||
       item.sourceUrl ||
@@ -130,6 +133,7 @@ async function pruneExpiredOffers() {
 export type ParsedOfferItem = {
   vehicleTitle: string;
   mileageKm: number | null;
+  carYear: number | null;
   description: string;
   equipmentKeys: string[];
   sourceUrl: string | null;
@@ -147,7 +151,7 @@ function parseIndexedOfferItems(formData: FormData): ParsedOfferItem[] | null {
   const indices = new Set<number>();
   for (const key of formData.keys()) {
     const match =
-      /^(?:photos|estimate|vehicleTitle|mileageKm|description|sourceUrl|totalLabel|equipment|calc)-(\d+)$/.exec(
+      /^(?:photos|estimate|vehicleTitle|mileageKm|carYear|description|sourceUrl|totalLabel|equipment|calc)-(\d+)$/.exec(
         key,
       );
     if (match) indices.add(Number(match[1]));
@@ -168,6 +172,7 @@ function parseIndexedOfferItems(formData: FormData): ParsedOfferItem[] | null {
           .trim()
           .slice(0, OFFER_VEHICLE_TITLE_MAX),
         mileageKm: parseOfferMileageKm(formData.get(`mileageKm-${index}`)),
+        carYear: parseOfferCarYear(formData.get(`carYear-${index}`)),
         description: String(formData.get(`description-${index}`) ?? "")
           .trim()
           .slice(0, OFFER_DESCRIPTION_MAX),
@@ -192,6 +197,7 @@ function parseLegacyOfferItem(formData: FormData): ParsedOfferItem {
       .trim()
       .slice(0, OFFER_VEHICLE_TITLE_MAX),
     mileageKm: parseOfferMileageKm(formData.get("mileageKm")),
+    carYear: parseOfferCarYear(formData.get("carYear")),
     description: String(formData.get("description") ?? "")
       .trim()
       .slice(0, OFFER_DESCRIPTION_MAX),
@@ -302,6 +308,7 @@ async function materializeOfferDir(params: {
     savedItems.push({
       vehicleTitle: item.vehicleTitle || null,
       mileageKm: item.mileageKm,
+      carYear: item.carYear,
       description: item.description,
       equipment: snapshotOfferEquipment(item.equipmentKeys, params.equipmentGroups),
       sourceUrl: item.sourceUrl,
@@ -414,6 +421,7 @@ export async function getOwnedCalculatorOffer(
     items: meta.items.map((item) => ({
       vehicleTitle: item.vehicleTitle?.trim() ? item.vehicleTitle.trim() : null,
       mileageKm: item.mileageKm,
+      carYear: item.carYear,
       description: item.description,
       equipmentKeys: item.equipment.map((entry) => entry.key),
       sourceUrl: item.sourceUrl,
@@ -444,6 +452,7 @@ export async function getPublicCalculatorOffer(token: string): Promise<PublicCal
   const items: PublicCalculatorOfferItem[] = meta.items.map((item) => ({
     vehicleTitle: item.vehicleTitle?.trim() ? item.vehicleTitle.trim() : null,
     mileageKm: item.mileageKm,
+    carYear: item.carYear,
     description: item.description,
     equipment: item.equipment,
     sourceUrl: item.sourceUrl,

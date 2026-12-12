@@ -1,5 +1,5 @@
 import { formatOfferEquipmentLines } from "@/lib/calculator/offer-equipment";
-import { formatOfferMileageKm } from "@/lib/calculator/offer-share";
+import { formatOfferCarYear, formatOfferMileageKm } from "@/lib/calculator/offer-share";
 
 export function downloadBlob(filename: string, dataUrl: string) {
   const link = document.createElement("a");
@@ -133,6 +133,7 @@ export async function saveResultAsPdf(element: HTMLElement) {
 export function buildOfferShareText(input: {
   vehicleTitle?: string;
   mileageKm?: number | null;
+  carYear?: number | null;
   description: string;
   equipment?: Array<{ label: string }> | null;
   sourceUrl: string;
@@ -144,7 +145,9 @@ export function buildOfferShareText(input: {
   const sourceUrl = input.sourceUrl.trim();
   const equipmentText = formatOfferEquipmentLines(input.equipment);
   const mileageLabel = formatOfferMileageKm(input.mileageKm);
+  const yearLabel = formatOfferCarYear(input.carYear);
   if (vehicleTitle) parts.push(vehicleTitle);
+  if (yearLabel) parts.push(yearLabel);
   if (mileageLabel) parts.push(mileageLabel);
   if (equipmentText) parts.push(equipmentText);
   if (description) parts.push(description);

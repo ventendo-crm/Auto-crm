@@ -1,5 +1,5 @@
 import type { OfferEquipmentItem } from "@/lib/calculator/offer-equipment";
-import { parseOfferMileageKm } from "@/lib/calculator/offer-share";
+import { parseOfferCarYear, parseOfferMileageKm } from "@/lib/calculator/offer-share";
 
 export const SAFE_OFFER_FILE =
   /^(?:i\d{2}-)?(?:photo-\d{2}|estimate)\.(jpe?g|png|webp|gif)$/;
@@ -7,6 +7,7 @@ export const SAFE_OFFER_FILE =
 export type OfferItemMeta = {
   vehicleTitle: string | null;
   mileageKm: number | null;
+  carYear: number | null;
   description: string;
   equipment: OfferEquipmentItem[];
   sourceUrl: string | null;
@@ -68,6 +69,9 @@ function isOfferItemMeta(value: unknown): value is OfferItemMeta {
   if (item.mileageKm !== undefined && item.mileageKm !== null && typeof item.mileageKm !== "number") {
     return false;
   }
+  if (item.carYear !== undefined && item.carYear !== null && typeof item.carYear !== "number") {
+    return false;
+  }
   return true;
 }
 
@@ -81,7 +85,12 @@ function normalizeOfferItem(item: OfferItemMeta): OfferItemMeta {
         }))
         .filter((entry) => entry.key && entry.label)
     : [];
-  return { ...item, equipment, mileageKm: parseOfferMileageKm(item.mileageKm) };
+  return {
+    ...item,
+    equipment,
+    mileageKm: parseOfferMileageKm(item.mileageKm),
+    carYear: parseOfferCarYear(item.carYear),
+  };
 }
 
 export function normalizeOfferMeta(parsed: unknown): OfferMetaV2 {
@@ -106,6 +115,7 @@ export function normalizeOfferMeta(parsed: unknown): OfferMetaV2 {
         {
           vehicleTitle: v1.vehicleTitle?.trim() ? v1.vehicleTitle.trim() : null,
           mileageKm: null,
+          carYear: null,
           description: v1.description,
           equipment: [],
           sourceUrl: v1.sourceUrl,

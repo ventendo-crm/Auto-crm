@@ -4,8 +4,11 @@ import {
   buildOfferLinkCaption,
   buildSelectionLinkCaption,
   DEFAULT_OFFER_LINK_CAPTION_TEMPLATE,
+  formatOfferCarYear,
+  formatOfferCarYearInput,
   formatOfferMileageInput,
   formatOfferMileageKm,
+  parseOfferCarYear,
   parseOfferMileageKm,
   parseOfferShareTokenFromInput,
 } from "@/lib/calculator/offer-share";
@@ -41,6 +44,17 @@ describe("offer link captions", () => {
     assert.equal(formatOfferMileageInput(49000), "49 000");
     assert.equal(parseOfferMileageKm(""), null);
     assert.equal(formatOfferMileageKm(null), null);
+  });
+
+  it("parses a four-digit year in the allowed range", () => {
+    assert.equal(parseOfferCarYear("2024"), 2024);
+    assert.equal(parseOfferCarYear(" 2024 г. "), 2024);
+    assert.equal(parseOfferCarYear(2024), 2024);
+    assert.equal(parseOfferCarYear("24"), null);
+    assert.equal(parseOfferCarYear("1979"), null);
+    assert.equal(formatOfferCarYearInput("20a2b4"), "2024");
+    assert.equal(formatOfferCarYear(2024)?.replace(/\u00a0/g, " "), "2024 г.");
+    assert.equal(formatOfferCarYear(null), null);
   });
 
   it("falls back to the car count without a selection title", () => {
