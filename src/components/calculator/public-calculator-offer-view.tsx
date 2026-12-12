@@ -7,8 +7,10 @@ import { SwipeGallery } from "@/components/media/swipe-gallery";
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
   DialogTitle,
+  LIGHTBOX_CLOSE_CLASS,
+  LIGHTBOX_DIALOG_CLASS,
+  LIGHTBOX_OVERLAY_CLASS,
 } from "@/components/ui/dialog";
 import {
   formatOfferMileageKm,
@@ -99,12 +101,14 @@ function OfferItemBlocks({
               <img src={item.estimateUrl} alt="Расчёт растаможки" className="w-full" />
             </button>
             <Dialog open={estimateOpen} onOpenChange={onEstimateOpenChange}>
-              <DialogContent className="z-[100] flex h-[100dvh] w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:h-[96dvh] sm:max-w-6xl sm:rounded-xl">
-                <DialogHeader className="shrink-0 border-b px-3 py-2 sm:px-4">
-                  <DialogTitle className="pr-8 text-sm">Расчёт стоимости</DialogTitle>
-                </DialogHeader>
+              <DialogContent
+                overlayClassName={LIGHTBOX_OVERLAY_CLASS}
+                closeClassName={LIGHTBOX_CLOSE_CLASS}
+                className={LIGHTBOX_DIALOG_CLASS}
+              >
+                <DialogTitle className="sr-only">Расчёт стоимости</DialogTitle>
                 <div className="flex min-h-0 flex-1 w-full items-center justify-center bg-black">
-                  <ZoomableImage src={item.estimateUrl} alt="Расчёт растаможки" />
+                  <ZoomableImage src={item.estimateUrl} alt="Расчёт растаможки" fill />
                 </div>
               </DialogContent>
             </Dialog>
