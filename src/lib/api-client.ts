@@ -719,6 +719,58 @@ export const api = {
       }
       return json.data;
     },
+    get: (token: string) =>
+      request<import("@/lib/calculator/offer-share").OwnedCalculatorOffer>(
+        `/api/calculator/offers/${token}`,
+      ),
+    update: async (
+      token: string,
+      input: {
+        selectionTitle?: string;
+        items: Array<{
+          vehicleTitle?: string;
+          mileageKm?: number | null;
+          description: string;
+          equipmentKeys?: string[];
+          sourceUrl: string;
+          totalLabel?: string | null;
+          photos: File[];
+          estimate?: File | null;
+        }>;
+      },
+    ) => {
+      const formData = new FormData();
+      if (input.selectionTitle) formData.append("selectionTitle", input.selectionTitle);
+      input.items.forEach((item, index) => {
+        if (item.vehicleTitle) formData.append(`vehicleTitle-${index}`, item.vehicleTitle);
+        if (item.mileageKm != null) formData.append(`mileageKm-${index}`, String(item.mileageKm));
+        formData.append(`description-${index}`, item.description);
+        if (item.equipmentKeys?.length) {
+          formData.append(`equipment-${index}`, JSON.stringify(item.equipmentKeys));
+        }
+        formData.append(`sourceUrl-${index}`, item.sourceUrl);
+        if (item.totalLabel) formData.append(`totalLabel-${index}`, item.totalLabel);
+        for (const photo of item.photos) {
+          formData.append(`photos-${index}`, photo);
+        }
+        if (item.estimate) formData.append(`estimate-${index}`, item.estimate);
+      });
+
+      const response = await fetch(`/api/calculator/offers/${token}`, {
+        method: "PUT",
+        credentials: "include",
+        body: formData,
+      });
+      const json = (await response.json()) as {
+        success?: boolean;
+        data?: import("@/lib/calculator/offer-share").CreatedCalculatorOffer;
+        error?: string;
+      };
+      if (!response.ok || !json.success || !json.data) {
+        throw new Error(json.error ?? "Не удалось обновить ссылку");
+      }
+      return json.data;
+    },
     sendToTelegram: (token: string) =>
       request<{ delivered: boolean }>("/api/calculator/offers/telegram", {
         method: "POST",

@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardPaste, Copy, ImagePlus, Loader2, Plus, RotateCcw, Send, Share2, X } from "lucide-react";
+import { ClipboardPaste, Copy, FolderOpen, ImagePlus, Loader2, Plus, RefreshCw, RotateCcw, Send, Share2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -24,6 +24,7 @@ import {
   OFFER_VEHICLE_TITLE_MAX,
   formatOfferMileageInput,
   parseOfferMileageKm,
+  parseOfferShareTokenFromInput,
   resolvePublicOfferAbsoluteUrl,
 } from "@/lib/calculator/offer-share";
 import type { AdditionalOptionGroupDefinition } from "@/lib/additional-options";
@@ -41,6 +42,27 @@ const STORAGE_LINK = "crm-offer-link";
 const STORAGE_SELECTION = "crm-offer-selection-title";
 const STORAGE_EQUIPMENT = "crm-offer-equipment";
 const STORAGE_MILEAGE = "crm-offer-mileage";
+const STORAGE_LAST_TOKEN = "crm-offer-last-token";
+
+async function fileFromOfferUrl(url: string, fileName: string): Promise<File> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error("Не удалось загрузить файлы подборки");
+  }
+  const blob = await response.blob();
+  const type = blob.type && blob.type.startsWith("image/") ? blob.type : "image/jpeg";
+  return new File([blob], fileName, { type });
+}
+
+function fileNameFromOfferUrl(url: string, fallback: string) {
+  try {
+    const path = new URL(url, "https://offer.local").pathname;
+    const name = decodeURIComponent(path.split("/").pop() || "");
+    return name || fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 type OfferPhoto = {
   id: string;
@@ -233,7 +255,10 @@ export function CalculatorOfferWorkspace() {
   const [sendingTelegram, setSendingTelegram] = useState(false);
   const [sendingMax, setSendingMax] = useState(false);
   const [pastingPhotos, setPastingPhotos] = useState(false);
-  const busy = sharing || switching;
+  const [updating, setUpdating] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [openLinkInput, setOpenLinkInput] = useState("");
+  const busy = sharing || switching || updating || opening;
   const activeIdRef = useRef(activeId);
   activeIdRef.current = activeId;
   const variantsRef = useRef(variants);
@@ -263,6 +288,8 @@ export function CalculatorOfferWorkspace() {
         storedEquipment = [];
       }
       setSelectionTitle(sessionStorage.getItem(STORAGE_SELECTION) ?? "");
+      const lastToken = sessionStorage.getItem(STORAGE_LAST_TOKEN) ?? "";
+      if (lastToken) setOpenLinkInput(lastToken);
       if (storedTitle || storedDescription || storedLink || storedEquipment.length > 0 || storedMileage != null) {
         setVariants((current) =>
           current.map((variant, index) =>
@@ -473,8 +500,6 @@ export function CalculatorOfferWorkspace() {
       const created = createVariant();
       setVariants([...nextList, created]);
       setActiveId(created.id);
-      setCreatedLink(null);
-      setCreatedToken(null);
     } finally {
       setSwitching(false);
     }
@@ -505,8 +530,6 @@ export function CalculatorOfferWorkspace() {
       if (activeId === id) {
         setActiveId(next[Math.max(0, removedIndex - 1)]?.id ?? next[0]!.id);
       }
-      setCreatedLink(null);
-      setCreatedToken(null);
     } finally {
       setSwitching(false);
     }
@@ -559,6 +582,62 @@ export function CalculatorOfferWorkspace() {
     }
     setCreatedLink(url);
     setCreatedToken(created.token);
+    try {
+      sessionStorage.setItem(STORAGE_LAST_TOKEN, created.token);
+    } catch {
+      // ignore
+    }
+    setOpenLinkInput(created.token);
+    return { url, items };
+  };
+
+  const updateExistingOfferLink = async (list: OfferVariant[], token: string) => {
+    const items = collectFilledItems(list);
+    if (items.length === 0) {
+      throw new Error("Добавьте марку, комплектацию, описание, ссылку, фото или расчёт");
+    }
+
+    const files = items.flatMap((item) => [
+      ...item.photos.map((photo) => photo.file),
+      ...(item.estimateFile ? [item.estimateFile] : []),
+    ]);
+    const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
+    if (totalBytes > OFFER_MAX_TOTAL_BYTES) {
+      throw new Error("Слишком большой набор файлов — уберите часть фото");
+    }
+
+    const updated = await api.calculatorOffers.update(token, {
+      selectionTitle,
+      items: items.map((item) => ({
+        vehicleTitle: item.vehicleTitle,
+        mileageKm: item.mileageKm,
+        description: item.description,
+        equipmentKeys: item.equipmentKeys,
+        sourceUrl: item.sourceUrl,
+        totalLabel: item.totalLabel,
+        photos: item.photos.map((photo) => photo.file),
+        estimate: item.estimateFile,
+      })),
+    });
+    const url = resolvePublicOfferAbsoluteUrl(updated.token);
+    const clipboard = buildSelectionLinkClipboard(url, {
+      selectionTitle,
+      itemCount: items.length,
+      firstVehicleTitle: items[0]?.vehicleTitle,
+      template: captionTemplate,
+    });
+    try {
+      await navigator.clipboard.writeText(clipboard);
+    } catch {
+      // ссылку всё равно покажем
+    }
+    setCreatedLink(url);
+    setCreatedToken(updated.token);
+    try {
+      sessionStorage.setItem(STORAGE_LAST_TOKEN, updated.token);
+    } catch {
+      // ignore
+    }
     return { url, items };
   };
 
@@ -631,6 +710,98 @@ export function CalculatorOfferWorkspace() {
     }
   };
 
+  const handleUpdateLink = async () => {
+    if (!createdToken) {
+      toast.error("Сначала откройте или создайте ссылку");
+      return;
+    }
+    setUpdating(true);
+    try {
+      const list = await snapshotActive();
+      setVariants(list);
+      const { items } = await updateExistingOfferLink(list, createdToken);
+      toast.success(items.length > 1 ? "Подборка обновлена" : "Ссылка обновлена", {
+        description: "Клиент откроет ту же страницу. Срок снова 30 дней.",
+        duration: 6000,
+      });
+      requestAnimationFrame(() => {
+        document.getElementById("offer-created-link")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Не удалось обновить ссылку");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const handleOpenByLink = async () => {
+    const token = parseOfferShareTokenFromInput(openLinkInput);
+    if (!token) {
+      toast.error("Вставьте ссылку подборки или токен");
+      return;
+    }
+    setOpening(true);
+    try {
+      const offer = await api.calculatorOffers.get(token);
+      const loaded = await Promise.all(
+        offer.items.map(async (item, index) => {
+          const photos: OfferPhoto[] = await Promise.all(
+            item.photoUrls.map(async (url, photoIndex) => {
+              const fileName = fileNameFromOfferUrl(url, `photo-${photoIndex + 1}.jpg`);
+              const file = await fileFromOfferUrl(url, fileName);
+              return {
+                id: `${token}-${index}-${photoIndex}-${fileName}`,
+                file,
+                previewUrl: URL.createObjectURL(file),
+              };
+            }),
+          );
+          let estimateFile: File | null = null;
+          if (item.estimateUrl) {
+            estimateFile = await fileFromOfferUrl(
+              item.estimateUrl,
+              fileNameFromOfferUrl(item.estimateUrl, "estimate.jpg"),
+            );
+          }
+          return createVariant({
+            vehicleTitle: item.vehicleTitle ?? "",
+            mileageKm: item.mileageKm,
+            description: item.description,
+            equipmentKeys: item.equipmentKeys,
+            sourceUrl: item.sourceUrl ?? "",
+            photos,
+            estimateFile,
+            totalLabel: item.totalLabel,
+          });
+        }),
+      );
+      const next = loaded.length > 0 ? loaded : [createVariant()];
+      variantsRef.current.forEach((variant) => {
+        variant.photos.forEach((photo) => URL.revokeObjectURL(photo.previewUrl));
+      });
+      setSelectionTitle(offer.selectionTitle ?? "");
+      setVariants(next);
+      setActiveId(next[0]!.id);
+      const url = resolvePublicOfferAbsoluteUrl(offer.token);
+      setCreatedLink(url);
+      setCreatedToken(offer.token);
+      setOpenLinkInput(offer.token);
+      try {
+        sessionStorage.setItem(STORAGE_LAST_TOKEN, offer.token);
+      } catch {
+        // ignore
+      }
+      toast.success("Подборка открыта", {
+        description: "Правите форму и нажмите Обновить ссылку — клиент увидит ту же страницу.",
+        duration: 7000,
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Не удалось открыть подборку");
+    } finally {
+      setOpening(false);
+    }
+  };
+
   const handleSendToTelegram = async () => {
     if (!createdToken) {
       toast.error("Сначала создайте ссылку");
@@ -697,9 +868,41 @@ export function CalculatorOfferWorkspace() {
           <CardTitle className="text-base">Подбор авто</CardTitle>
           <p className="text-sm text-muted-foreground">
             Одно или несколько авто: фото, комплектация и расчёт. Клиенту уходит одна ссылка на 30 дней.
+            Уже отправленную ссылку можно открыть и обновить.
           </p>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+            <Label htmlFor="offer-open-link">Открыть по ссылке</Label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                id="offer-open-link"
+                value={openLinkInput}
+                onChange={(event) => setOpenLinkInput(event.target.value)}
+                placeholder="Вставьте ссылку /o/… или токен"
+                disabled={busy}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void handleOpenByLink();
+                  }
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void handleOpenByLink()}
+              >
+                {opening ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FolderOpen className="h-3.5 w-3.5" />}
+                Открыть
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Подтянется подборка. Правки сохраняйте кнопкой «Обновить ссылку» — адрес для клиента не
+              изменится.
+            </p>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             {variants.map((variant, index) => {
               const selected = variant.id === active.id;
@@ -942,9 +1145,26 @@ export function CalculatorOfferWorkspace() {
       <div className="sticky bottom-3 z-30 space-y-3">
         {createdLink && (
           <div id="offer-created-link" className="space-y-2 rounded-xl border bg-card p-3 shadow-lg">
-            <p className="text-sm font-medium">Ссылка создана · 30 дней</p>
+            <p className="text-sm font-medium">Ссылка клиенту · 30 дней</p>
             <p className="break-all text-xs text-muted-foreground">{createdLink}</p>
+            <p className="text-xs text-muted-foreground">
+              «Обновить ссылку» сохраняет правки сюда. «Поделиться» создаст новую ссылку.
+            </p>
             <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="brand"
+                disabled={busy}
+                onClick={() => void handleUpdateLink()}
+              >
+                {updating ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5" />
+                )}
+                Обновить ссылку
+              </Button>
               <Button
                 type="button"
                 size="sm"

@@ -7,6 +7,7 @@ import {
   formatOfferMileageInput,
   formatOfferMileageKm,
   parseOfferMileageKm,
+  parseOfferShareTokenFromInput,
 } from "@/lib/calculator/offer-share";
 
 describe("offer link captions", () => {
@@ -50,5 +51,23 @@ describe("offer link captions", () => {
       }),
       "Подборка (2 авто)",
     );
+  });
+});
+
+describe("offer share token from pasted text", () => {
+  const token = "ab".repeat(24);
+
+  it("accepts a raw token", () => {
+    assert.equal(parseOfferShareTokenFromInput(`  ${token}  `), token);
+  });
+
+  it("accepts /o/token and a full URL", () => {
+    assert.equal(parseOfferShareTokenFromInput(`/o/${token}`), token);
+    assert.equal(parseOfferShareTokenFromInput(`https://importcrm.ru/o/${token}?x=1`), token);
+  });
+
+  it("rejects short or empty input", () => {
+    assert.equal(parseOfferShareTokenFromInput(""), null);
+    assert.equal(parseOfferShareTokenFromInput("/o/abc"), null);
   });
 });
