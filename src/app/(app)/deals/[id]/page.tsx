@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
 import { MediaGallery } from "@/components/media/media-gallery";
@@ -36,8 +36,21 @@ import { canClearDealHistory, canManageDealClient, canManageDealExpenses, canMan
 import type { DealActivityItem } from "@/lib/services/deal-activity";
 import { DealDetail } from "@/lib/types";
 
+const DEAL_PAGE_TABS = new Set([
+  "overview",
+  "documents",
+  "search-process",
+  "additional-options",
+  "expenses",
+  "import-process",
+  "history",
+  "comments",
+  "media",
+]);
+
 export default function DealPage() {
   const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
   const { settings } = useCompanyWorkspace();
 
@@ -46,6 +59,16 @@ export default function DealPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("overview");
   const [financeTick, setFinanceTick] = useState(0);
+  const appliedQueryTab = useRef(false);
+  const requestedTab = searchParams.get("tab");
+
+  useEffect(() => {
+    if (appliedQueryTab.current || !requestedTab) return;
+    if (DEAL_PAGE_TABS.has(requestedTab)) {
+      setActiveTab(requestedTab);
+      appliedQueryTab.current = true;
+    }
+  }, [requestedTab]);
 
   useScrollToTabPanel(activeTab);
 

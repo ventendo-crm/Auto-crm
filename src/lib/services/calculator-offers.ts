@@ -86,6 +86,7 @@ function itemHasContent(item: {
   sourceUrl: string | null;
   photos: unknown[];
   estimate: unknown;
+  calcJson?: string | null;
 }) {
   return Boolean(
     item.vehicleTitle?.trim() ||
@@ -94,7 +95,8 @@ function itemHasContent(item: {
       item.equipmentKeys.length > 0 ||
       item.sourceUrl ||
       item.photos.length > 0 ||
-      item.estimate,
+      item.estimate ||
+      item.calcJson,
   );
 }
 
@@ -125,7 +127,7 @@ async function pruneExpiredOffers() {
   }
 }
 
-type ParsedOfferItem = {
+export type ParsedOfferItem = {
   vehicleTitle: string;
   mileageKm: number | null;
   description: string;
@@ -134,6 +136,7 @@ type ParsedOfferItem = {
   totalLabel: string | null;
   photos: File[];
   estimate: File | null;
+  calcJson: string | null;
 };
 
 function fileFromFormValue(value: FormDataEntryValue | null): File | null {
@@ -143,7 +146,10 @@ function fileFromFormValue(value: FormDataEntryValue | null): File | null {
 function parseIndexedOfferItems(formData: FormData): ParsedOfferItem[] | null {
   const indices = new Set<number>();
   for (const key of formData.keys()) {
-    const match = /^(?:photos|estimate|vehicleTitle|mileageKm|description|sourceUrl|totalLabel|equipment)-(\d+)$/.exec(key);
+    const match =
+      /^(?:photos|estimate|vehicleTitle|mileageKm|description|sourceUrl|totalLabel|equipment|calc)-(\d+)$/.exec(
+        key,
+      );
     if (match) indices.add(Number(match[1]));
   }
   if (indices.size === 0) return null;
@@ -172,6 +178,9 @@ function parseIndexedOfferItems(formData: FormData): ParsedOfferItem[] | null {
           .slice(0, 80) || null,
         photos,
         estimate: fileFromFormValue(formData.get(`estimate-${index}`)),
+        calcJson: String(formData.get(`calc-${index}`) ?? "")
+          .trim()
+          .slice(0, 20_000) || null,
       };
     });
 }
@@ -191,6 +200,7 @@ function parseLegacyOfferItem(formData: FormData): ParsedOfferItem {
     totalLabel: String(formData.get("totalLabel") ?? "").trim().slice(0, 80) || null,
     photos,
     estimate: fileFromFormValue(formData.get("estimate")),
+    calcJson: String(formData.get("calc") ?? "").trim().slice(0, 20_000) || null,
   };
 }
 
@@ -231,7 +241,9 @@ function allowedFilesFromMeta(meta: OfferMetaV2): Set<string> {
   return allowed;
 }
 
-function parseOfferForm(formData: FormData): { selectionTitle: string; items: ParsedOfferItem[] } {
+export function parseCalculatorOfferForm(
+  formData: FormData,
+): { selectionTitle: string; items: ParsedOfferItem[] } {
   const selectionTitle = String(formData.get("selectionTitle") ?? "")
     .trim()
     .slice(0, OFFER_SELECTION_TITLE_MAX);
@@ -331,7 +343,7 @@ export async function createCalculatorOffer(
   user: AuthUser,
   formData: FormData,
 ): Promise<{ token: string; expiresAt: string }> {
-  const parsed = parseOfferForm(formData);
+  const parsed = parseCalculatorOfferForm(formData);
   const { company, workspace } = await resolveOfferCompany(user);
   const token = createOfferToken();
   const meta = await materializeOfferDir({
@@ -354,7 +366,7 @@ export async function updateCalculatorOffer(
   formData: FormData,
 ): Promise<{ token: string; expiresAt: string }> {
   const existing = await loadOwnedOfferMeta(user, token);
-  const parsed = parseOfferForm(formData);
+  const parsed = parseCalculatorOfferForm(formData);
   const { company, workspace } = await resolveOfferCompany(user);
   const dir = offerDirForToken(token);
   const staging = `${dir}.staging-${randomBytes(4).toString("hex")}`;
