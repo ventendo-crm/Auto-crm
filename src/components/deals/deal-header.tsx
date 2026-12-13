@@ -3,6 +3,8 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { DealManagerSelector } from "@/components/deals/deal-manager-selector";
+import { DealStageSelector } from "@/components/deals/deal-stage-selector";
 import { DeleteDealDialog } from "@/components/deals/delete-deal-dialog";
 import { AccountMenu } from "@/components/layout/account-menu";
 import { SidebarToggle } from "@/components/layout/sidebar";
@@ -18,6 +20,7 @@ import { cn, formatCurrency } from "@/lib/utils";
 interface DealHeaderProps {
   deal: DealDetail;
   canDelete?: boolean;
+  onChanged: () => void;
 }
 
 function formatCarLine(deal: DealDetail): string {
@@ -27,7 +30,7 @@ function formatCarLine(deal: DealDetail): string {
   return `${car}${year}${city}`.trim() || "—";
 }
 
-export function DealHeader({ deal, canDelete }: DealHeaderProps) {
+export function DealHeader({ deal, canDelete, onChanged }: DealHeaderProps) {
   const { stageLabel, settings } = useCompanyWorkspace();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const carLine = formatCarLine(deal);
@@ -71,37 +74,60 @@ export function DealHeader({ deal, canDelete }: DealHeaderProps) {
               variant="outline"
               className={cn(
                 STAGE_COLORS[deal.currentStage],
-                "shrink-0 px-1.5 py-0 text-micro font-medium sm:px-2.5 sm:py-0.5 sm:text-xs",
+                "hidden shrink-0 px-2.5 py-0.5 text-xs font-medium md:inline-flex",
               )}
             >
               {stageLabel(deal.currentStage)}
             </Badge>
           </CollapsibleTrigger>
 
+          <p className="mt-1 text-sm text-muted-foreground md:hidden">{carLine}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 md:hidden">
+            <DealStageSelector
+              dealId={deal.id}
+              currentStage={deal.currentStage}
+              managerIds={deal.managerIds}
+              onChanged={onChanged}
+              triggerClassName={cn(
+                STAGE_COLORS[deal.currentStage],
+                "h-8 w-auto max-w-full gap-1 rounded-full border-0 px-3 text-xs font-medium shadow-none",
+              )}
+            />
+            <DealManagerSelector
+              dealId={deal.id}
+              managerIds={deal.managerIds}
+              managers={deal.managers}
+              onChanged={onChanged}
+              triggerClassName="h-8 w-auto max-w-[11rem] gap-1 rounded-full border border-border/70 bg-background px-3 text-xs font-medium shadow-none"
+            />
+          </div>
+
           <CollapsiblePanel open={detailsOpen} className="pt-1">
-            <p className="font-mono text-field-value text-muted-foreground">
+            <p
+              className={cn(
+                "font-mono text-field-value text-muted-foreground",
+                !settings.dealFields.vin.enabled && "hidden md:block",
+              )}
+            >
               {settings.dealFields.vin.enabled ? deal.vin || "—" : carLine}
             </p>
             {settings.dealFields.vin.enabled && (
-              <p className="mt-1 text-field-value text-muted-foreground">{carLine}</p>
+              <p className="mt-1 hidden text-field-value text-muted-foreground md:block">{carLine}</p>
             )}
 
-            <div className="mt-1 flex items-center justify-between gap-2 sm:hidden">
-              <p className="min-w-0 truncate text-micro text-muted-foreground">
-                Менеджеры: {managersLabel}
-              </p>
+            <div className="mt-1 flex items-center justify-end gap-2 md:hidden">
               <p className="shrink-0 text-sm font-semibold leading-none">
                 {formatCurrency(deal.prepayment)}
               </p>
             </div>
 
-            <p className="mt-0.5 hidden text-field-value text-muted-foreground sm:block">
+            <p className="mt-0.5 hidden text-field-value text-muted-foreground md:block">
               Менеджеры: {managersLabel}
             </p>
           </CollapsiblePanel>
         </div>
 
-        <div className="hidden sm:block">
+        <div className="hidden md:block">
           <CollapsiblePanel open={detailsOpen} className="text-right">
             <p className="text-2xl font-semibold">{formatCurrency(deal.prepayment)}</p>
             <p className="text-field-label">предоплата</p>

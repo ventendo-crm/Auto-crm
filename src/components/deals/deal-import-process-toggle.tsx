@@ -45,10 +45,10 @@ export function DealImportProcessToggle({
   };
 
   return (
-    <Card className="border-0 shadow-card">
-      <CardHeader className="pb-3">
+    <Card className="border-0 bg-transparent shadow-none">
+      <CardHeader className="px-0 pb-3 pt-0">
         <div className="flex items-center justify-between gap-3">
-          <CardTitle className="flex items-center gap-2 text-base">
+          <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
             <Ship className="h-4 w-4" />
             Процесс импорта авто
           </CardTitle>
@@ -57,7 +57,7 @@ export function DealImportProcessToggle({
           </Badge>
         </div>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-4 px-0 pb-0">
         <p className="text-sm text-muted-foreground">
           {enabled
             ? "Клиент видит вкладку «Процесс импорта авто» в личном кабинете."

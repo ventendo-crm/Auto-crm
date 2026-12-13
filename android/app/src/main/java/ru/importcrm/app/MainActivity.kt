@@ -2,6 +2,7 @@ package ru.importcrm.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -10,7 +11,11 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.view.View
+import android.webkit.WebChromeClient.FileChooserParams
+import androidx.core.content.FileProvider
+import java.io.File
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -42,6 +47,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webAppBridge: WebAppBridge
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private var cameraOutputUri: Uri? = null
 
     private val backPressedCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
@@ -61,12 +67,26 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+    private val cameraLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val callback = filePathCallback
+            filePathCallback = null
+            val uri = cameraOutputUri
+            cameraOutputUri = null
+            if (callback == null) return@registerForActivityResult
+            if (result.resultCode == RESULT_OK && uri != null) {
+                callback.onReceiveValue(arrayOf(uri))
+            } else {
+                callback.onReceiveValue(null)
+            }
+        }
+
     private val fileChooserLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val callback = filePathCallback ?: return@registerForActivityResult
             filePathCallback = null
 
-            val uris = WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
+            val uris = FileChooserParams.parseResult(result.resultCode, result.data)
             callback.onReceiveValue(uris)
         }
 
@@ -250,6 +270,10 @@ class MainActivity : AppCompatActivity() {
                     type.startsWith("image/") || type == "image/*" || type.contains("image")
                 }
 
+                if (fileChooserParams.isCaptureEnabled && wantsImage && !wantsVideo && launchCameraCapture()) {
+                    return true
+                }
+
                 if (wantsVideo || wantsImage) {
                     intent.type = "*/*"
                     val mimeTypes = mutableListOf<String>()
@@ -266,6 +290,31 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
         }
+    }
+
+    private fun launchCameraCapture(): Boolean {
+        val dir = File(cacheDir, "camera").apply { mkdirs() }
+        val file = File(dir, "capture-${System.currentTimeMillis()}.jpg")
+        val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
+        val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+            putExtra(MediaStore.EXTRA_OUTPUT, uri)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newRawUri("capture", uri)
+        }
+        val handlers = packageManager.queryIntentActivities(cameraIntent, PackageManager.MATCH_DEFAULT_ONLY)
+        if (handlers.isEmpty()) {
+            return false
+        }
+        for (handler in handlers) {
+            grantUriPermission(
+                handler.activityInfo.packageName,
+                uri,
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        }
+        cameraOutputUri = uri
+        cameraLauncher.launch(cameraIntent)
+        return true
     }
 
     private fun injectScrollTracker() {

@@ -63,6 +63,20 @@ export function resolveBrandHsl(presetId: string, customBrandHsl: string | null 
   return preset?.brandHsl ?? DEFAULT_BRAND_HSL;
 }
 
+/**
+ * Тот же оттенок, что у акцента, но для мелкого текста и иконок.
+ * Светлая тема: не светлее 38%, иначе подпись на белом бледная.
+ * Тёмная тема: не темнее 72%, иначе подпись на тёмном фоне пропадает.
+ */
+export function deriveBrandInk(brandHsl: string, dark: boolean): string {
+  const parsed = parseBrandHsl(brandHsl);
+  if (!parsed) {
+    return dark ? "14 100% 74%" : "14 88% 38%";
+  }
+  const lightness = dark ? Math.max(parsed.l, 72) : Math.min(parsed.l, 38);
+  return `${parsed.h} ${parsed.s}% ${lightness}%`;
+}
+
 /** "H S% L%" → muted для светлой/тёмной темы */
 export function deriveBrandMuted(brandHsl: string, dark: boolean): string {
   const parsed = parseBrandHsl(brandHsl);
@@ -164,6 +178,7 @@ export function applyBrandCssVars(brandHsl: string, dark: boolean) {
   root.style.setProperty("--brand", brandHsl);
   root.style.setProperty("--ring", brandHsl);
   root.style.setProperty("--brand-muted", deriveBrandMuted(brandHsl, dark));
+  root.style.setProperty("--brand-ink", deriveBrandInk(brandHsl, dark));
   root.style.setProperty("--brand-foreground", "0 0% 100%");
 }
 
@@ -173,6 +188,7 @@ export function clearBrandCssVars() {
   root.style.removeProperty("--brand");
   root.style.removeProperty("--ring");
   root.style.removeProperty("--brand-muted");
+  root.style.removeProperty("--brand-ink");
   root.style.removeProperty("--brand-foreground");
 }
 

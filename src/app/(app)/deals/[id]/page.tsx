@@ -9,9 +9,11 @@ import { DealActivityTimeline } from "@/components/deals/deal-activity-timeline"
 import { DealClientAccount } from "@/components/deals/deal-client-account";
 import { DealAdditionalOptions } from "@/components/deals/deal-additional-options";
 import { DealComments } from "@/components/deals/deal-comments";
+import { DealMobileActions } from "@/components/deals/deal-mobile-actions";
 import { DealDocuments } from "@/components/deals/deal-documents";
 import { DealExpenses } from "@/components/deals/deal-expenses";
 import { DealFinancialSummaryCard } from "@/components/deals/deal-financial-summary";
+import { DealColleagueRequests } from "@/components/deals/deal-colleague-requests";
 import { DealTasksAndReminders } from "@/components/deals/deal-tasks-and-reminders";
 import { DealHeader } from "@/components/deals/deal-header";
 import { DealInfo } from "@/components/deals/deal-info";
@@ -22,7 +24,7 @@ import { DealOverviewSummary } from "@/components/deals/deal-overview-summary";
 import { DealSearchProcess } from "@/components/deals/deal-search-process";
 import { DealLogistics } from "@/components/deals/deal-logistics";
 import { DealManagerSelector } from "@/components/deals/deal-manager-selector";
-import { DealPageTabsNav } from "@/components/deals/deal-page-tabs-nav";
+import { DealPageTabsNav, useDealPageTabGroups } from "@/components/deals/deal-page-tabs-nav";
 import { DealStageSelector } from "@/components/deals/deal-stage-selector";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -30,11 +32,16 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 
 import { useAuth } from "@/hooks/use-auth";
 import { useCompanyWorkspace } from "@/hooks/use-company-workspace";
+import { useIsShortScreen } from "@/hooks/use-is-mobile";
 import { useScrollToTabPanel } from "@/hooks/use-scroll-to-tab-panel";
 import { api } from "@/lib/api-client";
-import { canClearDealHistory, canManageDealClient, canManageDealExpenses, canManageDealReminders, canUploadDealDocuments, canViewDealFinances, getClientRoleName } from "@/lib/permissions";
+import { notifyInboxChanged } from "@/lib/inbox-events";
+import { loadWithPhoneCache, sendOrQueue } from "@/lib/mobile-offline";
+import { getDealManagers } from "@/lib/deal-manager-list";
+import { canClearDealHistory, canCommentOnDeal, canManageDealClient, canManageDealExpenses, canManageDealReminders, canUploadDealDocuments, canViewDealFinances, getClientRoleName, ROLES } from "@/lib/permissions";
 import type { DealActivityItem } from "@/lib/services/deal-activity";
 import { DealDetail } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 const DEAL_PAGE_TABS = new Set([
   "overview",
@@ -59,16 +66,30 @@ export default function DealPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("overview");
   const [financeTick, setFinanceTick] = useState(0);
+  const [noteFocus, setNoteFocus] = useState(0);
   const appliedQueryTab = useRef(false);
+  const shortScreen = useIsShortScreen();
   const requestedTab = searchParams.get("tab");
+  const notificationId = searchParams.get("notification");
 
   useEffect(() => {
-    if (appliedQueryTab.current || !requestedTab) return;
+    if (appliedQueryTab.current || !requestedTab || requestedTab === "feed") return;
     if (DEAL_PAGE_TABS.has(requestedTab)) {
       setActiveTab(requestedTab);
       appliedQueryTab.current = true;
     }
   }, [requestedTab]);
+
+  useEffect(() => {
+    if (!notificationId) return;
+    void sendOrQueue({
+      label: "Прочитать уведомление",
+      path: `/api/notifications/${notificationId}`,
+      method: "PATCH",
+    })
+      .then(() => notifyInboxChanged())
+      .catch(() => undefined);
+  }, [notificationId]);
 
   useScrollToTabPanel(activeTab);
 
@@ -97,9 +118,14 @@ export default function DealPage() {
   const deliveryTabVisible = Boolean(
     settings.dealTabs.importProcess && deal?.importProcessEnabled,
   );
+  const tabGroups = useDealPageTabGroups({ deal, canViewExpenses, activeTab });
+  const canComment =
+    deal && role && user ? canCommentOnDeal(role, user.id, deal) : false;
 
   const refreshDeal = useCallback(async () => {
     if (!params.id) return;
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
 
     try {
       const [data, activityData] = await Promise.all([
@@ -139,12 +165,15 @@ export default function DealPage() {
     setLoading(true);
 
     try {
-      const [data, activityData] = await Promise.all([
-        api.deals.get(params.id),
-        api.deals.activity(params.id),
+      const [dataResult, activityResult] = await Promise.all([
+        loadWithPhoneCache(`deal:${params.id}`, () => api.deals.get(params.id)),
+        loadWithPhoneCache(`deal-activity:${params.id}`, () => api.deals.activity(params.id)),
       ]);
-      setDeal(data);
-      setActivity(activityData);
+      setDeal(dataResult.data);
+      setActivity(activityResult.data);
+      if (dataResult.fromCache || activityResult.fromCache) {
+        toast.message("Показана сохранённая карточка");
+      }
     } catch (err) {
       toast.error(
         err instanceof Error
@@ -179,11 +208,28 @@ export default function DealPage() {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <DealHeader deal={deal} canDelete={canDeleteDeal} />
+      <DealHeader deal={deal} canDelete={canDeleteDeal} onChanged={refreshDeal} />
 
-      <div className="page-content">
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="absolute inset-x-0 top-0 z-30 md:hidden">
+          <div className="bg-background/40 px-4 pb-2 pt-2 backdrop-blur-xl">
+            <DealPageTabsNav
+              groups={tabGroups}
+              className="static top-auto z-auto mx-0 border-0 bg-transparent px-0 pb-0 pt-0 shadow-none backdrop-blur-none"
+            />
+          </div>
+          <div className="h-5 bg-gradient-to-b from-background/40 to-transparent" />
+        </div>
+
+      <div
+        className={cn(
+          "page-content min-h-0 max-md:pb-24",
+          shortScreen ? "max-md:pt-20" : "max-md:pt-[8.75rem]",
+        )}
+      >
+        <div className="hidden flex-col gap-6 md:flex">
+        <div className="flex flex-row flex-wrap items-center gap-4">
+          <div className="flex flex-row items-center gap-3">
             <span className="text-sm text-muted-foreground">Этап:</span>
             <DealStageSelector
               dealId={deal.id}
@@ -192,7 +238,7 @@ export default function DealPage() {
               onChanged={refreshDeal}
             />
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+          <div className="flex flex-row items-center gap-3">
             <span className="text-sm text-muted-foreground">Менеджеры:</span>
             <DealManagerSelector
               dealId={deal.id}
@@ -203,16 +249,12 @@ export default function DealPage() {
           </div>
         </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-          <DealPageTabsNav
-            deal={deal}
-            canViewExpenses={canViewExpenses}
-            activeTab={activeTab}
-          />
+          <DealPageTabsNav groups={tabGroups} />
+        </div>
 
-          <div id="tab-panel-content" className="scroll-mt-12" aria-hidden />
+          <div id="tab-panel-content" className="max-md:scroll-mt-48 max-md:!mt-0 md:scroll-mt-12" aria-hidden />
 
-          <TabsContent value="overview" className="space-y-4">
+          <TabsContent value="overview" className="space-y-8">
             <DealOverviewSummary
               dealId={deal.id}
               carBrand={deal.carBrand}
@@ -226,10 +268,11 @@ export default function DealPage() {
               active={activeTab === "overview"}
               showCalculatorLink={canManageDeal && settings.modules.calculator}
               canDelete={canManageDeal}
+              emphasized
             />
 
-            <div className="grid gap-4 lg:grid-cols-2">
-            <div className="space-y-4">
+            <div className="grid gap-8 lg:grid-cols-2">
+            <div className="space-y-8">
               <DealInfo
                 deal={deal}
                 onUpdated={refreshDeal}
@@ -246,7 +289,7 @@ export default function DealPage() {
               )}
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-8">
               <DealClientAccount
                 deal={deal}
                 canManage={canManageDeal}
@@ -258,6 +301,7 @@ export default function DealPage() {
                   shipment={deal.shipment}
                   canEdit={canManageDeal}
                   onUpdated={refreshDeal}
+                  plain
                 />
               )}
             </div>
@@ -269,6 +313,16 @@ export default function DealPage() {
               canManageSettings={canManageDeal}
               canManageTasks={canManageReminders}
             />
+            {user && (
+              <DealColleagueRequests
+                dealId={deal.id}
+                managers={getDealManagers(deal)}
+                canSend={canManageDeal}
+                currentUserId={user.id}
+                isAdmin={role === ROLES.ADMIN}
+                calculatorEnabled={settings.modules.calculator}
+              />
+            )}
           </TabsContent>
 
           <TabsContent value="documents" className="space-y-4">
@@ -367,6 +421,7 @@ export default function DealPage() {
               initialComments={deal.comments}
               onUpdate={refreshDeal}
               pollingEnabled={activeTab === "comments"}
+              focusSignal={noteFocus}
             />
           </TabsContent>
 
@@ -379,8 +434,21 @@ export default function DealPage() {
               onUpdate={refreshDeal}
             />
           </TabsContent>
-        </Tabs>
       </div>
+      </Tabs>
+      <DealMobileActions
+        dealId={deal.id}
+        phone={deal.phone}
+        telegramChatId={deal.clientUser?.telegramChatId}
+        maxUserId={deal.clientUser?.maxUserId}
+        canManage={canManageDeal}
+        canComment={canComment}
+        canRemind={Boolean(canManageReminders)}
+        onNote={() => {
+          setActiveTab("comments");
+          setNoteFocus((value) => value + 1);
+        }}
+      />
     </div>
   );
 }

@@ -57,7 +57,7 @@ export async function createNotification(params: CreateNotificationParams) {
   void dispatchPushToUser(params.userId, {
     title: params.title,
     body: params.message,
-    url: params.dealId ? `/deals/${params.dealId}` : "/settings",
+    url: params.dealId ? `/deals/${params.dealId}?notification=${notification.id}` : "/inbox",
   });
 
   return notification;
@@ -160,6 +160,36 @@ async function dispatchMaxToUsers(params: {
       failed.map((result) => `${result.userId}: ${result.error}`).join("; "),
     );
   }
+}
+
+export async function notifyColleagueRequest(params: {
+  dealId: string;
+  companyId: string;
+  clientName: string;
+  authorName: string;
+  assigneeId: string;
+  kindLabel: string;
+  message: string;
+}) {
+  const title = "Запрос по сделке";
+  const lines = [`${params.authorName}: ${params.kindLabel}`, `Клиент: ${params.clientName}`];
+  const note = params.message.trim();
+  if (note) lines.push(note);
+  const message = lines.join("\n");
+
+  await createNotification({
+    userId: params.assigneeId,
+    dealId: params.dealId,
+    title,
+    message,
+  });
+
+  await dispatchMessengersToUsers({
+    companyId: params.companyId,
+    userIds: [params.assigneeId],
+    text: `${title}\n${message}`,
+    includeDefaultChatIds: false,
+  });
 }
 
 async function dispatchMessengersToUsers(params: {

@@ -759,7 +759,7 @@ export function CalculatorOfferWorkspace() {
   const handleOpenByLink = async () => {
     const token = parseOfferShareTokenFromInput(openLinkInput);
     if (!token) {
-      toast.error("Вставьте ссылку подборки или токен");
+      toast.error("Вставьте ссылку подборки");
       return;
     }
     setOpening(true);
@@ -902,7 +902,7 @@ export function CalculatorOfferWorkspace() {
                 id="offer-open-link"
                 value={openLinkInput}
                 onChange={(event) => setOpenLinkInput(event.target.value)}
-                placeholder="Вставьте ссылку /o/… или токен"
+                placeholder="Вставьте ссылку /o/…"
                 disabled={busy}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {

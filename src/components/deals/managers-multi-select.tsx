@@ -65,7 +65,7 @@ export function ManagersMultiSelect({
   };
 
   if (loading) {
-    return <Skeleton className="h-9 w-full" />;
+    return <Skeleton className={cn("h-9 w-full min-w-28", className)} />;
   }
 
   if (managers.length === 0) {
@@ -95,7 +95,7 @@ export function ManagersMultiSelect({
 
       <DropdownMenuContent
         align="start"
-        className="z-[110] max-h-64 w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto"
+        className="z-[110] max-h-64 w-[var(--radix-dropdown-menu-trigger-width)] min-w-56 overflow-y-auto"
       >
         {managers.map((manager) => (
           <DropdownMenuCheckboxItem

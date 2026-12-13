@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/use-auth";
 import { api } from "@/lib/api-client";
+import { sendOrQueue } from "@/lib/mobile-offline";
 import { COMMENT_AUTHOR_ROLE_LABELS } from "@/lib/constants";
 import {
   canCommentOnDeal,
@@ -28,6 +29,7 @@ interface DealCommentsProps {
   onUpdate: () => void;
   canWrite?: boolean;
   pollingEnabled?: boolean;
+  focusSignal?: number;
 }
 
 const POLL_INTERVAL_MS = 3000;
@@ -61,9 +63,11 @@ export function DealComments({
   onUpdate,
   canWrite: canWriteProp,
   pollingEnabled = true,
+  focusSignal = 0,
 }: DealCommentsProps) {
   const { user } = useAuth();
   const cardRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const [comments, setComments] = useState(() => sortComments(initialComments));
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
@@ -73,6 +77,11 @@ export function DealComments({
   useEffect(() => {
     setComments(sortComments(initialComments));
   }, [initialComments]);
+
+  useEffect(() => {
+    if (!focusSignal) return;
+    inputRef.current?.focus();
+  }, [focusSignal]);
 
   useEffect(() => {
     const card = cardRef.current;
@@ -146,12 +155,39 @@ export function DealComments({
     e.preventDefault();
     if (!text.trim()) return;
     setLoading(true);
+    const message = text.trim();
     try {
-      const comment = await api.comments.create(dealId, text.trim());
-      setComments((prev) => sortComments([...prev, comment]));
+      const result = await sendOrQueue({
+        label: "Заметка",
+        path: `/api/deals/${dealId}/comments`,
+        method: "POST",
+        json: { text: message },
+      });
+      if (result.status === "queued") {
+        setComments((prev) =>
+          sortComments([
+            ...prev,
+            {
+              id: `local-${Date.now()}`,
+              text: message,
+              createdAt: new Date().toISOString(),
+              authorId: user?.id ?? "",
+              dealId,
+              author: {
+                id: user?.id ?? "",
+                name: user?.name ?? "Вы",
+                email: user?.email ?? "",
+              },
+            },
+          ]),
+        );
+        toast.message("Заметка сохранится при появлении сети");
+      } else if (result.data && typeof result.data === "object") {
+        setComments((prev) => sortComments([...prev, result.data as CommentItem]));
+        toast.success("Сообщение отправлено");
+      }
       setText("");
-      onUpdate();
-      toast.success("Сообщение отправлено");
+      if (result.status === "sent") onUpdate();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Ошибка");
     } finally {
@@ -252,6 +288,7 @@ export function DealComments({
         {canWrite && (
           <form onSubmit={handleSubmit} className="space-y-2 border-t pt-4">
             <Textarea
+              ref={inputRef}
               placeholder="Напишите комментарий или пожелание..."
               value={text}
               onChange={(e) => setText(e.target.value)}

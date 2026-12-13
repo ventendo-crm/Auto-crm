@@ -177,8 +177,8 @@ function SettingsViewInner() {
   return (
     <>
       <Header title="Настройки" subtitle={subtitle} />
-      <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 sm:p-6">
-        <Tabs value={tab} onValueChange={handleTabChange} className="w-full min-w-0 max-w-5xl">
+      <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
+        <Tabs value={tab} onValueChange={handleTabChange} className="w-full min-w-0 max-w-5xl p-4 sm:p-6">
           <GroupedTabsNav groups={groups} wrap />
 
           <TabsContent value="profile" className="mt-4">

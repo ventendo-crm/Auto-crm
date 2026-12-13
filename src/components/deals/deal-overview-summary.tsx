@@ -69,15 +69,15 @@ export function DealOverviewSummary({
   );
 
   return (
-    <Card className="border-0 shadow-card">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
+    <Card className="border-0 bg-transparent shadow-none">
+      <CardHeader className="px-0 pb-3 pt-6">
+        <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
           <ClipboardList className="h-4 w-4" />
           Сводное поле
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-5">
-        <div className="rounded-lg border bg-muted/20 p-4">
+      <CardContent className="space-y-5 px-0 pb-0">
+        <div>
           <div className="flex items-start gap-3">
             <Car className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <div>

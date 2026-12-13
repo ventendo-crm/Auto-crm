@@ -2,6 +2,7 @@ import type { DealStageType } from "@prisma/client";
 import {
   ApiResponse,
   AuthProfile,
+  ColleagueRequestItem,
   CommentItem,
   ClientPortalDeal,
   CompanyListItem,
@@ -20,6 +21,7 @@ import {
   Paginated,
   DealStageReminderSettings,
   ReminderItem,
+  TodayBoard,
   Role,
   ImportProcessEntry,
   CarCarrierTrackingPoint,
@@ -276,6 +278,11 @@ export const api = {
       return request<Paginated<DealListItem>>(`/api/deals${qs ? `?${qs}` : ""}`);
     },
     get: (id: string) => request<DealDetail>(`/api/deals/${id}`),
+    sendClientTelegram: (id: string, text: string) =>
+      request<CommentItem>(`/api/deals/${id}/client-telegram`, {
+        method: "POST",
+        body: JSON.stringify({ text }),
+      }),
     activity: (id: string) => request<DealActivityItem[]>(`/api/deals/${id}/activity`),
     clearActivity: async (id: string) => {
       const response = await fetch(`/api/deals/${id}/activity`, {
@@ -473,6 +480,23 @@ export const api = {
       request<DealStageReminderSettings>(`/api/deals/${dealId}/stage-reminders`, {
         method: "PUT",
         body: JSON.stringify(data),
+      }),
+  },
+
+  colleagueRequests: {
+    list: (dealId: string) =>
+      request<ColleagueRequestItem[]>(`/api/deals/${dealId}/colleague-requests`),
+    create: (
+      dealId: string,
+      data: { assigneeId: string; kind: "CALCULATE" | "DOCUMENT" | "CUSTOM"; message?: string },
+    ) =>
+      request<ColleagueRequestItem>(`/api/deals/${dealId}/colleague-requests`, {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    complete: (dealId: string, requestId: string) =>
+      request<ColleagueRequestItem>(`/api/deals/${dealId}/colleague-requests/${requestId}`, {
+        method: "PATCH",
       }),
   },
 
@@ -1095,6 +1119,10 @@ export const api = {
       }
     },
     get: (id: string) => request<MediaItem>(`/api/media/${id}`),
+  },
+
+  today: {
+    get: () => request<TodayBoard>("/api/today"),
   },
 
   notifications: {

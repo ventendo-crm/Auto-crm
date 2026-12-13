@@ -18,6 +18,7 @@ interface DealCustomsEstimatesPanelProps {
   showCalculatorLink?: boolean;
   canDelete?: boolean;
   title?: string;
+  emphasized?: boolean;
 }
 
 export function DealCustomsEstimatesPanel({
@@ -26,6 +27,7 @@ export function DealCustomsEstimatesPanel({
   showCalculatorLink = false,
   canDelete = false,
   title = "Расчёт растаможки",
+  emphasized = false,
 }: DealCustomsEstimatesPanelProps) {
   const [estimates, setEstimates] = useState<DealCustomsEstimateItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -80,11 +82,11 @@ export function DealCustomsEstimatesPanel({
   const current = estimates[0] ?? null;
 
   return (
-    <Card className="border-0 shadow-card">
+    <Card className={cn("shadow-card", emphasized ? "border border-brand/30" : "border-0")}>
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-base">
-            <Calculator className="h-4 w-4" />
+            <Calculator className={cn("h-4 w-4", emphasized && "text-brand")} />
             {title}
           </CardTitle>
           {showCalculatorLink && (

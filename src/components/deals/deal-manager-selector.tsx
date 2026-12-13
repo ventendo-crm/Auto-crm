@@ -1,6 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { ManagersMultiSelect } from "@/components/deals/managers-multi-select";
 import { formatDealManagersLabel } from "@/lib/deal-manager-list";
 import { useAuth } from "@/hooks/use-auth";
@@ -13,6 +14,7 @@ interface DealManagerSelectorProps {
   managerIds: string[];
   managers?: DealManager[];
   onChanged: () => void;
+  triggerClassName?: string;
 }
 
 export function DealManagerSelector({
@@ -20,6 +22,7 @@ export function DealManagerSelector({
   managerIds,
   managers = [],
   onChanged,
+  triggerClassName,
 }: DealManagerSelectorProps) {
   const { user } = useAuth();
   const role = getClientRoleName(user);
@@ -38,7 +41,7 @@ export function DealManagerSelector({
   });
 
   if (!canAssign) {
-    return <span className="text-sm font-medium">{label}</span>;
+    return <span className={cn("text-sm font-medium", triggerClassName)}>{label}</span>;
   }
 
   const handleChange = async (value: string[]) => {
@@ -55,5 +58,11 @@ export function DealManagerSelector({
     }
   };
 
-  return <ManagersMultiSelect value={managerIds} onValueChange={(value) => void handleChange(value)} />;
+  return (
+    <ManagersMultiSelect
+      value={managerIds}
+      onValueChange={(value) => void handleChange(value)}
+      className={triggerClassName}
+    />
+  );
 }

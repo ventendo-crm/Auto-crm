@@ -149,7 +149,7 @@ function EditableDealFieldCard({
   };
 
   return (
-    <div className="rounded-lg border bg-muted/30 p-3">
+    <div>
       <p className="text-xs text-muted-foreground">{label}</p>
       {canEdit ? (
         <div className="relative mt-1">
@@ -192,9 +192,9 @@ export function DealInfo({ deal, onUpdated, canEdit, canViewFinances = false }: 
   });
 
   return (
-    <Card className="border-0 shadow-card">
-      <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
-        <CardTitle className="text-base">Карточка клиента</CardTitle>
+    <Card className="border-0 bg-transparent shadow-none">
+      <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0 px-0 pb-3 pt-0">
+        <CardTitle className="text-sm font-medium text-muted-foreground">Карточка клиента</CardTitle>
         <EditDealDialog
           deal={deal}
           onUpdated={onUpdated}
@@ -202,7 +202,7 @@ export function DealInfo({ deal, onUpdated, canEdit, canViewFinances = false }: 
           canViewFinances={canViewFinances}
         />
       </CardHeader>
-      <CardContent className="grid gap-4 sm:grid-cols-2">
+      <CardContent className="grid gap-x-6 gap-y-4 px-0 pb-0 sm:grid-cols-2">
         {visibleFields.map((field) =>
           field.kind === "editable" ? (
             <EditableDealFieldCard
@@ -217,14 +217,14 @@ export function DealInfo({ deal, onUpdated, canEdit, canViewFinances = false }: 
               onUpdated={onUpdated}
             />
           ) : (
-            <div key={field.label} className="rounded-lg border bg-muted/30 p-3">
+            <div key={field.label}>
               <p className="text-xs text-muted-foreground">{field.label}</p>
               <p className="mt-1 text-sm font-medium">{field.value(deal)}</p>
             </div>
           ),
         )}
         {enabledCustomDealFields(settings.customDealFields).map((field) => (
-          <div key={field.id} className="rounded-lg border bg-muted/30 p-3">
+          <div key={field.id}>
             <p className="text-xs text-muted-foreground">{field.label}</p>
             <p className="mt-1 text-sm font-medium">{customValues[field.id] || "—"}</p>
           </div>

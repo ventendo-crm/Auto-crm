@@ -78,6 +78,8 @@ model User {
   uploadedDocuments Document[]     @relation("DocumentUploadedBy")
   uploadedMedia     MediaFile[]    @relation("MediaUploadedBy")
   notifications     Notification[]
+  colleagueRequestsSent     DealColleagueRequest[] @relation("ColleagueRequestAuthor")
+  colleagueRequestsReceived DealColleagueRequest[] @relation("ColleagueRequestAssignee")
   pushSubscriptions PushSubscription[]
   fcmDevices        FcmDevice[]
   stageChanges      StageHistory[] @relation("StageChangedBy")
@@ -134,7 +136,7 @@ model Deal {
   inspectionLink     String?
   chinaAutotecaLink  String?
   searchProcessExchangeRate Decimal? @db.Decimal(10, 4)
-  importProcessEnabled Boolean        @default(false)
+  importProcessEnabled Boolean        @default(true)
   carCarrierDestinationLat Decimal?    @db.Decimal(10, 7)
   carCarrierDestinationLng Decimal?    @db.Decimal(10, 7)
   carCarrierDestinationTitle String     @default("")
@@ -148,6 +150,7 @@ model Deal {
   media              MediaFile[]
   notifications      Notification[]
   reminders          Reminder[]
+  colleagueRequests  DealColleagueRequest[]
   shipment           Shipment?
   stageHistory       StageHistory[]
   tasks              Task[]
@@ -531,6 +534,25 @@ model Reminder {
   @@index([completed])
   @@index([completed, notifiedAt])
   @@map("reminders")
+}
+
+model DealColleagueRequest {
+  id          String    @id @default(cuid())
+  dealId      String
+  authorId    String
+  assigneeId  String
+  kind        String
+  message     String    @default("")
+  status      String    @default("OPEN")
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+  deal        Deal      @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  author      User      @relation("ColleagueRequestAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  assignee    User      @relation("ColleagueRequestAssignee", fields: [assigneeId], references: [id], onDelete: Cascade)
+
+  @@index([dealId])
+  @@index([assigneeId, status])
+  @@map("deal_colleague_requests")
 }
 
 model Notification {

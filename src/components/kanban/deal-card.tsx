@@ -2,12 +2,16 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { DealStageType } from "@prisma/client";
 import { Calendar, GripVertical, Loader2, User, UserCheck } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
+import { StagePickerDialog } from "@/components/deals/stage-picker-dialog";
 import { Badge } from "@/components/ui/badge";
 import { formatDealManagersLabel, getDealManagers } from "@/lib/deal-manager-list";
 import { isDealOverdue } from "@/lib/deal-overdue";
 import { useIsAndroidWebView } from "@/hooks/use-is-android-webview";
+import { useIsMobile } from "@/hooks/use-is-mobile";
 import { STAGE_LEFT_BORDER } from "@/lib/constants";
 import { DealListItem } from "@/lib/types";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
@@ -19,6 +23,8 @@ interface DealCardProps {
   isDragging?: boolean;
   isOverlay?: boolean;
   isSaving?: boolean;
+  canChangeStage?: boolean;
+  onStageChange?: (dealId: string, stage: DealStageType) => void;
 }
 
 export function DealCard({
@@ -28,7 +34,11 @@ export function DealCard({
   isDragging,
   isOverlay,
   isSaving,
+  canChangeStage = false,
+  onStageChange,
 }: DealCardProps) {
+  const [stageOpen, setStageOpen] = useState(false);
+  const isMobile = useIsMobile();
   const isAndroidApp = useIsAndroidWebView();
   const dragFromHandleOnly = isAndroidApp;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging: isSortableDragging } =
@@ -61,6 +71,22 @@ export function DealCard({
       <GripVertical className="h-4 w-4" />
     </div>
   ) : null;
+
+  const stageButton =
+    canChangeStage && onStageChange && !isOverlay ? (
+      <button
+        type="button"
+        className="shrink-0 rounded-md border border-border/70 bg-transparent px-2 py-1 text-xs font-medium text-muted-foreground"
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setStageOpen(true);
+        }}
+      >
+        Этап
+      </button>
+    ) : null;
 
   const badges = (
     <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
@@ -118,7 +144,7 @@ export function DealCard({
               onClick={(event) => dragging && event.preventDefault()}
               onPointerDown={(event) => canDrag && event.stopPropagation()}
             >
-              <p className="truncate text-sm font-medium leading-tight hover:text-brand">
+              <p className="truncate text-sm font-semibold leading-tight hover:text-brand">
                 {deal.clientName}
               </p>
               <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
@@ -129,8 +155,11 @@ export function DealCard({
           </div>
 
           <div className="mt-1.5 flex items-center justify-between gap-2">
-            <span className="truncate text-xs font-semibold">{formatCurrency(deal.prepayment)}</span>
-            {badges}
+            <span className="truncate text-sm font-semibold tabular-nums">{formatCurrency(deal.prepayment)}</span>
+            <div className="flex shrink-0 items-center gap-1">
+              {badges}
+              {stageButton}
+            </div>
           </div>
 
           {managers.length > 0 && (
@@ -152,7 +181,14 @@ export function DealCard({
               onClick={(event) => dragging && event.preventDefault()}
               onPointerDown={(event) => canDrag && event.stopPropagation()}
             >
-              <p className="font-medium leading-tight hover:text-brand">{deal.clientName}</p>
+              <p
+                className={cn(
+                  "leading-tight hover:text-brand",
+                  isMobile ? "text-base font-semibold" : "font-medium",
+                )}
+              >
+                {deal.clientName}
+              </p>
               <p className="mt-0.5 text-xs text-muted-foreground">{carLine}</p>
             </Link>
             {dragHandle}
@@ -202,8 +238,10 @@ export function DealCard({
           </div>
 
           <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold">{formatCurrency(deal.prepayment)}</span>
-            <div className="flex gap-1">
+            <span className={cn("font-semibold tabular-nums", isMobile ? "text-base" : "text-sm")}>
+              {formatCurrency(deal.prepayment)}
+            </span>
+            <div className="flex shrink-0 items-center gap-1">
               {overdue && (
                 <Badge
                   variant="outline"
@@ -217,9 +255,18 @@ export function DealCard({
                   P{deal.priority}
                 </Badge>
               )}
+              {stageButton}
             </div>
           </div>
         </>
+      )}
+      {canChangeStage && onStageChange && !isOverlay && (
+        <StagePickerDialog
+          open={stageOpen}
+          currentStage={deal.currentStage}
+          onOpenChange={setStageOpen}
+          onSelect={(stage) => onStageChange(deal.id, stage)}
+        />
       )}
     </div>
   );

@@ -27,6 +27,7 @@
     --brand: 14 100% 67%;
     --brand-foreground: 0 0% 100%;
     --brand-muted: 14 100% 96%;
+    --brand-ink: 14 88% 38%;
   }
 
   .dark {
@@ -52,6 +53,7 @@
     --brand: 14 100% 67%;
     --brand-foreground: 0 0% 100%;
     --brand-muted: 14 45% 16%;
+    --brand-ink: 14 100% 74%;
   }
 
   * {
@@ -150,4 +152,10 @@
     background: transparent !important;
     border: none !important;
   }
+}
+
+.text-brand,
+.hover\:text-brand:hover,
+.group:hover .group-hover\:text-brand {
+  color: hsl(var(--brand-ink));
 }

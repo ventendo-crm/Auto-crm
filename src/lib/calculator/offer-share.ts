@@ -158,6 +158,25 @@ export function parseOfferShareTokenFromInput(raw: string): string | null {
   return hex ? normalizeOfferShareToken(hex[1]) : null;
 }
 
+export function parseOfferToken(value: string): string | null {
+  const trimmed = value.trim();
+  if (isOfferShareToken(trimmed)) return trimmed.toLowerCase();
+  const match = trimmed.match(/\/o\/([a-f0-9]{48})(?:[/?#]|$)/i);
+  if (!match) return null;
+  const token = match[1].toLowerCase();
+  return isOfferShareToken(token) ? token : null;
+}
+
+export type StaffCalculatorOffer = {
+  token: string;
+  expiresAt: string;
+  vehicleTitle: string | null;
+  description: string;
+  sourceUrl: string | null;
+  totalLabel: string | null;
+  photos: Array<{ fileName: string; url: string }>;
+};
+
 export function publicOfferPath(token: string): string {
   return `/o/${token}`;
 }

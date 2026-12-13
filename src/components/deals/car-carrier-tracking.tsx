@@ -11,7 +11,9 @@ import {
   MapViewTarget,
 } from "@/components/deals/car-carrier-tracking-map";
 import { MediaPreviewDialog } from "@/components/media/media-preview-dialog";
+import { MobileCameraButton } from "@/components/media/mobile-camera-button";
 import { Button } from "@/components/ui/button";
+import { isPhoneLayout, rememberOffline } from "@/lib/mobile-offline";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useCompanyWorkspace } from "@/hooks/use-company-workspace";
 import { Input } from "@/components/ui/input";
@@ -282,7 +284,7 @@ export function CarCarrierTracking({
     }
   };
 
-  const handleUpload = async (files: FileList | null) => {
+  const handleUpload = async (files: FileList | File[] | null) => {
     if (!selectedPoint || !canEdit || !files?.length) return;
 
     setUploading(true);
@@ -302,7 +304,20 @@ export function CarCarrierTracking({
       );
       toast.success("Фото загружены");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Ошибка загрузки");
+      const list = Array.from(files);
+      if (isPhoneLayout() && (err instanceof TypeError || !navigator.onLine)) {
+        await rememberOffline(
+          list.map((file) => ({
+            label: `Фото точки: ${file.name}`,
+            path: `/api/deals/${dealId}/car-carrier-tracking/${selectedPoint.id}/media`,
+            method: "POST" as const,
+            file: { field: "files", name: file.name, type: file.type, blob: file },
+          })),
+        );
+        toast.message("Фото сохранится при появлении сети");
+      } else {
+        toast.error(err instanceof Error ? err.message : "Ошибка загрузки");
+      }
     } finally {
       setUploading(false);
       if (fileInputRef.current) {
@@ -395,6 +410,10 @@ export function CarCarrierTracking({
               multiple
               className="hidden"
               onChange={(event) => void handleUpload(event.target.files)}
+            />
+            <MobileCameraButton
+              disabled={uploading || point.media.length >= MAX_TRACKING_POINT_MEDIA}
+              onPick={(file) => void handleUpload([file])}
             />
             <Button
               type="button"

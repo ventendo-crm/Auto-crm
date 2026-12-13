@@ -300,6 +300,20 @@ export interface StageHistoryItem {
   changedBy: { id: string; name: string; email: string };
 }
 
+export interface ColleagueRequestItem {
+  id: string;
+  dealId: string;
+  authorId: string;
+  assigneeId: string;
+  kind: "CALCULATE" | "DOCUMENT" | "CUSTOM";
+  message: string;
+  status: "OPEN" | "DONE";
+  createdAt: string;
+  completedAt: string | null;
+  author: { id: string; name: string };
+  assignee: { id: string; name: string };
+}
+
 export interface ReminderItem {
   id: string;
   dealId: string;
@@ -313,6 +327,35 @@ export interface ReminderItem {
     vin: string;
     managerId: string | null;
   };
+}
+
+export interface TodayDealItem {
+  id: string;
+  clientName: string;
+  vin: string;
+  carBrand: string | null;
+  carModel: string | null;
+  currentStage: DealStageType;
+  stageEnteredAt: string;
+  expectedArrival?: string | null;
+}
+
+export interface TodayCommentItem {
+  id: string;
+  text: string;
+  createdAt: string;
+  authorName: string;
+  dealId: string;
+  clientName: string;
+  vin: string;
+}
+
+export interface TodayBoard {
+  generatedAt: string;
+  reminders: ReminderItem[];
+  staleDeals: TodayDealItem[];
+  comments: TodayCommentItem[];
+  arrivals: TodayDealItem[];
 }
 
 export interface DealFinancialSummary {

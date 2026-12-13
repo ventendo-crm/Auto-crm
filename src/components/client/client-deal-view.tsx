@@ -226,7 +226,7 @@ export function ClientDealView() {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <ClientPageTabsNav deal={deal} activeTab={activeTab} />
 
-        <div id="tab-panel-content" className="scroll-mt-12" aria-hidden />
+        <div id="tab-panel-content" className="scroll-mt-40 md:scroll-mt-12" aria-hidden />
 
         <TabsContent value="documents" className="space-y-4">
           <DealDocuments

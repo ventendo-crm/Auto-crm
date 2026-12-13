@@ -19,23 +19,30 @@ import { countUploadedDealDocuments } from "@/lib/deal-tab-badges";
 import { DealDetail } from "@/lib/types";
 import { useCompanyWorkspace } from "@/hooks/use-company-workspace";
 
-interface DealPageTabsNavProps {
-  deal: DealDetail;
+interface DealPageTabGroupsInput {
+  deal: DealDetail | null;
   canViewExpenses: boolean;
   activeTab: string;
 }
 
-export function DealPageTabsNav({ deal, canViewExpenses, activeTab }: DealPageTabsNavProps) {
+interface DealPageTabsNavProps {
+  groups: GroupedTabGroup[];
+  className?: string;
+}
+
+export function useDealPageTabGroups({ deal, canViewExpenses, activeTab }: DealPageTabGroupsInput) {
   const { user } = useAuth();
   const { settings } = useCompanyWorkspace();
   const unreadComments = useDealCommentsUnread(
-    deal.id,
+    deal?.id ?? "",
     user?.id,
-    deal.comments,
+    deal?.comments,
     activeTab === "comments",
   );
 
   const groups = useMemo(() => {
+    if (!deal) return [];
+
     const uploadedDocuments = countUploadedDealDocuments(deal.documents);
 
     const mainItems: GroupedTabGroup["items"] = [
@@ -103,5 +110,9 @@ export function DealPageTabsNav({ deal, canViewExpenses, activeTab }: DealPageTa
     return result;
   }, [canViewExpenses, deal, unreadComments, settings.dealTabs]);
 
-  return <GroupedTabsNav groups={groups} />;
+  return groups;
+}
+
+export function DealPageTabsNav({ groups, className }: DealPageTabsNavProps) {
+  return <GroupedTabsNav groups={groups} className={className} />;
 }

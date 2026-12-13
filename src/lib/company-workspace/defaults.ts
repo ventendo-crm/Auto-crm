@@ -41,7 +41,7 @@ export function getDefaultCompanyWorkspace(): ResolvedCompanyWorkspace {
     stageLabels: { ...STAGE_LABELS },
     clientVisibleStages: [...STAGE_ORDER],
     dealTabs: {
-      importProcess: false,
+      importProcess: true,
       logistics: true,
       additionalOptions: true,
       searchProcess: true,

@@ -109,6 +109,7 @@ export function DealSearchProcess({
       hideMediaCaptions
       showPublishActions
       entriesApi={entriesApi}
+      mediaQueuePath={(entryId) => `/api/deals/${dealId}/search-process/${entryId}/media`}
       showClientFeedback
       renderEntryExtra={({ entry, entryIndex, entries, updateEntry }) => (
         <SearchProcessEntryEstimatePanel

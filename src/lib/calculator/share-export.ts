@@ -13,6 +13,29 @@ export function exportFilename(extension: "pdf" | "jpg") {
   return `rastamozhka-${stamp}.${extension}`;
 }
 
+/** Ширина файла как у расчёта с телефона. Не зависит от экрана менеджера. */
+const RESULT_EXPORT_WIDTH_PX = 360;
+
+function mountFixedResultFrame(element: HTMLElement): { host: HTMLElement; frame: HTMLElement } {
+  const host = document.createElement("div");
+  host.setAttribute("data-result-export-frame", "true");
+  host.style.position = "fixed";
+  host.style.left = "0";
+  host.style.top = "0";
+  host.style.zIndex = "-1";
+  host.style.width = `${RESULT_EXPORT_WIDTH_PX}px`;
+  host.style.background = "#ffffff";
+  host.style.pointerEvents = "none";
+
+  const frame = element.cloneNode(true) as HTMLElement;
+  frame.style.width = `${RESULT_EXPORT_WIDTH_PX}px`;
+  frame.style.maxWidth = `${RESULT_EXPORT_WIDTH_PX}px`;
+  frame.style.boxSizing = "border-box";
+  host.appendChild(frame);
+  document.body.appendChild(host);
+  return { host, frame };
+}
+
 export async function captureResultCanvas(element: HTMLElement, scale = 2) {
   if (typeof document !== "undefined" && document.fonts?.ready) {
     await document.fonts.ready;
@@ -21,26 +44,36 @@ export async function captureResultCanvas(element: HTMLElement, scale = 2) {
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
   });
 
-  const html2canvas = (await import("html2canvas")).default;
-  return html2canvas(element, {
-    scale,
-    useCORS: true,
-    backgroundColor: "#ffffff",
-    logging: false,
-    onclone: (_doc, cloned) => {
-      cloned.style.backgroundColor = "#ffffff";
-      cloned.style.color = "#1f2937";
-      cloned.style.fontFamily = "Arial, Helvetica, sans-serif";
-      cloned.style.letterSpacing = "0";
-      cloned.style.wordSpacing = "0";
-      cloned.querySelectorAll<HTMLElement>("*").forEach((node) => {
-        node.style.letterSpacing = "0";
-        node.style.wordSpacing = "normal";
-        node.style.fontVariantNumeric = "tabular-nums";
-        node.style.fontFamily = "Arial, Helvetica, sans-serif";
-      });
-    },
-  });
+  const { host, frame } = mountFixedResultFrame(element);
+  try {
+    const html2canvas = (await import("html2canvas")).default;
+    return await html2canvas(frame, {
+      scale,
+      useCORS: true,
+      backgroundColor: "#ffffff",
+      logging: false,
+      width: RESULT_EXPORT_WIDTH_PX,
+      windowWidth: RESULT_EXPORT_WIDTH_PX,
+      onclone: (_doc, cloned) => {
+        cloned.style.width = `${RESULT_EXPORT_WIDTH_PX}px`;
+        cloned.style.maxWidth = `${RESULT_EXPORT_WIDTH_PX}px`;
+        cloned.style.boxSizing = "border-box";
+        cloned.style.backgroundColor = "#ffffff";
+        cloned.style.color = "#1f2937";
+        cloned.style.fontFamily = "Arial, Helvetica, sans-serif";
+        cloned.style.letterSpacing = "0";
+        cloned.style.wordSpacing = "0";
+        cloned.querySelectorAll<HTMLElement>("*").forEach((node) => {
+          node.style.letterSpacing = "0";
+          node.style.wordSpacing = "normal";
+          node.style.fontVariantNumeric = "tabular-nums";
+          node.style.fontFamily = "Arial, Helvetica, sans-serif";
+        });
+      },
+    });
+  } finally {
+    host.remove();
+  }
 }
 
 export async function canvasToJpegFile(canvas: HTMLCanvasElement, filename: string): Promise<File> {

@@ -67,7 +67,9 @@ export function MediaGallery({
 
   return (
     <div className="space-y-4">
-      {canUpload && <MediaUploadZone onUpload={handleUpload} />}
+      {canUpload && (
+        <MediaUploadZone onUpload={handleUpload} queuePath={`/api/deals/${dealId}/media`} />
+      )}
 
       <Card className="border-0 shadow-card">
         <CardHeader className="flex flex-row items-center justify-between">

@@ -1,7 +1,7 @@
 "use client";
 
 import { DealStageType } from "@prisma/client";
-import { Loader2, Plus, Save, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Loader2, Plus, Save, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ClientStageMessagesEditor } from "@/components/settings/client-stage-messages-editor";
@@ -52,12 +52,23 @@ function newId(prefix: string) {
   return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
+function moveItem<T>(items: T[], index: number, direction: -1 | 1): T[] {
+  const next = index + direction;
+  if (next < 0 || next >= items.length) return items;
+  const copy = items.slice();
+  const [item] = copy.splice(index, 1);
+  copy.splice(next, 0, item);
+  return copy;
+}
+
 function OptionGroupsEditor({
   groups,
   onChange,
+  reorderOptions = false,
 }: {
   groups: AdditionalOptionGroupDefinition[];
   onChange: (groups: AdditionalOptionGroupDefinition[]) => void;
+  reorderOptions?: boolean;
 }) {
   return (
     <div className="space-y-4">
@@ -100,6 +111,48 @@ function OptionGroupsEditor({
           </div>
           {group.options.map((option, optionIndex) => (
             <div key={option.key} className="flex items-center gap-2 pl-2">
+              {reorderOptions && (
+                <div className="flex shrink-0 flex-col">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6"
+                    disabled={optionIndex === 0}
+                    aria-label="Выше"
+                    onClick={() =>
+                      onChange(
+                        groups.map((item, index) =>
+                          index === groupIndex
+                            ? { ...item, options: moveItem(item.options, optionIndex, -1) }
+                            : item,
+                        ),
+                      )
+                    }
+                  >
+                    <ChevronUp className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6"
+                    disabled={optionIndex === group.options.length - 1}
+                    aria-label="Ниже"
+                    onClick={() =>
+                      onChange(
+                        groups.map((item, index) =>
+                          index === groupIndex
+                            ? { ...item, options: moveItem(item.options, optionIndex, 1) }
+                            : item,
+                        ),
+                      )
+                    }
+                  >
+                    <ChevronDown className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
               <Input
                 value={option.label}
                 onChange={(event) =>
@@ -265,15 +318,15 @@ export function CompanyWorkspacePanel() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-8">
       <Card className="border-0 shadow-card">
-        <CardHeader>
-          <CardTitle className="text-base">Модули</CardTitle>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg">Модули</CardTitle>
           <CardDescription>
             Скрытые разделы не показываются в меню сотрудникам этой компании.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2">
+        <CardContent className="grid gap-1.5 sm:grid-cols-2">
           <CheckRow
             checked={form.modules.catalog}
             onChange={(catalog) => setForm((current) => ({ ...current, modules: { ...current.modules, catalog } }))}
@@ -311,8 +364,8 @@ export function CompanyWorkspacePanel() {
       </Card>
 
       <Card className="border-0 shadow-card">
-        <CardHeader>
-          <CardTitle className="text-base">Подбор: текст ссылки</CardTitle>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg">Подбор: текст ссылки</CardTitle>
           <CardDescription>
             Подпись, которая копируется вместе со ссылкой на одно авто. Плейсхолдер {"{марка}"} заменяется
             на поле «Марка, модель». Для нескольких авто копируется «Подборка».
@@ -343,8 +396,8 @@ export function CompanyWorkspacePanel() {
       </Card>
 
       <Card className="border-0 shadow-card">
-        <CardHeader>
-          <CardTitle className="text-base">Подбор: комплектация</CardTitle>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg">Подбор: комплектация</CardTitle>
           <CardDescription>
             Список того, что уже стоит на авто — галочки в <strong>Калькулятор → Подбор</strong>. Это не
             доп. опции сделки (установка и сервис).
@@ -366,6 +419,7 @@ export function CompanyWorkspacePanel() {
           </Button>
           <OptionGroupsEditor
             groups={form.offerEquipmentGroups}
+            reorderOptions
             onChange={(offerEquipmentGroups) =>
               setForm((current) => ({ ...current, offerEquipmentGroups }))
             }
@@ -374,16 +428,16 @@ export function CompanyWorkspacePanel() {
       </Card>
 
       <Card className="border-0 shadow-card">
-        <CardHeader>
-          <CardTitle className="text-base">Воронка и названия</CardTitle>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg">Воронка и названия</CardTitle>
           <CardDescription>
             Семь этапов канбана не меняются. Можно задать свои подписи и выбрать, какие этапы
             видит клиент в прогрессе.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-2">
           {STAGE_ORDER.map((stage) => (
-            <div key={stage} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_auto] sm:items-center">
+            <div key={stage} className="grid gap-2 rounded-lg border px-3 py-2 sm:grid-cols-[1fr_auto] sm:items-center">
               <div className="space-y-1.5">
                 <Label htmlFor={`stage-label-${stage}`}>Подпись этапа</Label>
                 <Input
@@ -410,14 +464,14 @@ export function CompanyWorkspacePanel() {
       </Card>
 
       <Card className="border-0 shadow-card">
-        <CardHeader>
-          <CardTitle className="text-base">Вкладки карточки</CardTitle>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg">Вкладки карточки</CardTitle>
           <CardDescription>
-            Что включено в карточке сделки. «Доставка» также задаёт значение по умолчанию для
-            новых сделок.
+            Что включено в карточке сделки. «Доставка» включена по умолчанию и задаёт это же
+            значение для новых сделок.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2">
+        <CardContent className="grid gap-1.5 sm:grid-cols-2">
           <CheckRow
             checked={form.dealTabs.searchProcess}
             onChange={(searchProcess) =>
@@ -457,14 +511,14 @@ export function CompanyWorkspacePanel() {
       </Card>
 
       <Card className="border-0 shadow-card">
-        <CardHeader>
-          <CardTitle className="text-base">Поля карточки клиента</CardTitle>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg">Поля карточки клиента</CardTitle>
           <CardDescription>
             VIN, год и город экспорта можно скрыть или сделать обязательными. Свои поля появятся
             в форме создания и в карточке.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-2">
           {(
             [
               ["vin", "VIN"],
@@ -472,7 +526,7 @@ export function CompanyWorkspacePanel() {
               ["destinationCity", "Город экспорта"],
             ] as const
           ).map(([key, label]) => (
-            <div key={key} className="flex flex-wrap items-center gap-4 rounded-lg border p-3">
+            <div key={key} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border px-3 py-2">
               <p className="min-w-[8rem] text-sm font-medium">{label}</p>
               <CheckRow
                 checked={form.dealFields[key].enabled}
@@ -575,8 +629,8 @@ export function CompanyWorkspacePanel() {
       </Card>
 
       <Card className="border-0 shadow-card">
-        <CardHeader>
-          <CardTitle className="text-base">Типы документов</CardTitle>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg">Типы документов</CardTitle>
           <CardDescription>
             Свой набор вместо общего списка. Отключённые типы не создаются в новых сделках.
           </CardDescription>
@@ -652,8 +706,8 @@ export function CompanyWorkspacePanel() {
       </Card>
 
       <Card className="border-0 shadow-card">
-        <CardHeader>
-          <CardTitle className="text-base">Дополнительные опции</CardTitle>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg">Дополнительные опции</CardTitle>
           <CardDescription>
             Группы и позиции каталога компании. В сделке по-прежнему можно добавить разовую свою
             опцию.
@@ -683,8 +737,8 @@ export function CompanyWorkspacePanel() {
       </Card>
 
       <Card className="border-0 shadow-card">
-        <CardHeader>
-          <CardTitle className="text-base">Тексты клиенту по этапам</CardTitle>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg">Тексты клиенту по этапам</CardTitle>
           <CardDescription>
             Те же формулировки, что в кабинете, письме и Telegram. Их также можно править во
             вкладке Telegram.

@@ -9,12 +9,20 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { SidebarProvider } from "@/hooks/use-sidebar";
 import { useAuth } from "@/hooks/use-auth";
+import { flushMobileQueue } from "@/lib/mobile-offline";
 import { getClientRoleName, getDefaultRouteForRole, ROLES } from "@/lib/permissions";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+
+  useEffect(() => {
+    void flushMobileQueue();
+    const onOnline = () => void flushMobileQueue();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, []);
 
   useEffect(() => {
     if (!loading && !user) {

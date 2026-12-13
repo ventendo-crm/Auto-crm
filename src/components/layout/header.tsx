@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api-client";
+import { INBOX_CHANGED_EVENT } from "@/lib/inbox-events";
 
 interface HeaderProps {
   title: string;
@@ -22,10 +23,25 @@ export function Header({ title, subtitle, search, onSearchChange }: HeaderProps)
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
-    api.notifications
-      .list({ read: false, limit: 1 })
-      .then((data) => setUnreadCount(data.total))
-      .catch(() => setUnreadCount(0));
+    let cancelled = false;
+    const load = () => {
+      api.notifications
+        .list({ read: false, limit: 1 })
+        .then((data) => {
+          if (!cancelled) setUnreadCount(data.total);
+        })
+        .catch(() => {
+          if (!cancelled) setUnreadCount(0);
+        });
+    };
+    load();
+    window.addEventListener(INBOX_CHANGED_EVENT, load);
+    window.addEventListener("focus", load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(INBOX_CHANGED_EVENT, load);
+      window.removeEventListener("focus", load);
+    };
   }, []);
 
   return (
@@ -51,7 +67,17 @@ export function Header({ title, subtitle, search, onSearchChange }: HeaderProps)
           </div>
         )}
 
-        <Button variant="ghost" size="icon" className="relative" onClick={() => router.push("/settings")}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="relative"
+          onClick={() => {
+            const phone =
+              window.matchMedia("(max-width: 767px)").matches ||
+              navigator.userAgent.includes("ImportCrmAndroid");
+            router.push(phone ? "/inbox" : "/settings");
+          }}
+        >
           <Bell className="h-4 w-4" />
           {unreadCount > 0 && (
             <Badge className="absolute -right-1 -top-1 h-5 min-w-5 justify-center border-0 bg-brand px-1 text-[10px] text-brand-foreground">

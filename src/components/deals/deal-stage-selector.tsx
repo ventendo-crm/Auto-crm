@@ -10,7 +10,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { STAGE_ORDER } from "@/lib/constants";
-import { api } from "@/lib/api-client";
+import { sendOrQueue } from "@/lib/mobile-offline";
 import { useAuth } from "@/hooks/use-auth";
 import { useCompanyWorkspace } from "@/hooks/use-company-workspace";
 import { canManageDealClient } from "@/lib/permissions";
@@ -20,6 +20,7 @@ interface DealStageSelectorProps {
   currentStage: DealStageType;
   managerIds: string[];
   onChanged: () => void;
+  triggerClassName?: string;
 }
 
 export function DealStageSelector({
@@ -27,6 +28,7 @@ export function DealStageSelector({
   currentStage,
   managerIds,
   onChanged,
+  triggerClassName,
 }: DealStageSelectorProps) {
   const { user } = useAuth();
   const { stageLabel } = useCompanyWorkspace();
@@ -42,8 +44,13 @@ export function DealStageSelector({
     if (value === currentStage) return;
 
     try {
-      await api.deals.changeStage(dealId, value as DealStageType);
-      toast.success("Этап обновлён");
+      const result = await sendOrQueue({
+        label: "Смена этапа",
+        path: `/api/deals/${dealId}/stage`,
+        method: "PATCH",
+        json: { toStage: value },
+      });
+      toast.success(result.status === "queued" ? "Этап сохранится при появлении сети" : "Этап обновлён");
       onChanged();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Ошибка");
@@ -52,7 +59,7 @@ export function DealStageSelector({
 
   return (
     <Select value={currentStage} onValueChange={handleChange}>
-      <SelectTrigger className="w-48">
+      <SelectTrigger className={triggerClassName ?? "w-48"}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

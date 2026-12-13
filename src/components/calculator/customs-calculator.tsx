@@ -537,6 +537,66 @@ function numberToInputString(value: number | undefined, fallback: string): strin
   return String(value);
 }
 
+/** «1500000» и «1 500 000,5» → строка с пробелом каждые 3 цифры целой части. */
+function formatGroupedAmountInput(raw: string): string {
+  const compact = raw.replace(/[\s\u00A0\u202F]/g, "").replace(/[^\d.,]/g, "");
+  const match = compact.match(/^(\d*)([.,]?)(\d*)/);
+  if (!match) return "";
+  const separator = match[2];
+  const fraction = match[3];
+  let integer = match[1].replace(/^0+(?=\d)/, "");
+  if (!integer && (separator || fraction)) integer = "0";
+  if (!integer) return "";
+  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return separator ? `${grouped}${separator}${fraction}` : grouped;
+}
+
+function parseGroupedAmount(raw: string): number {
+  return Number(raw.replace(/[\s\u00A0\u202F]/g, "").replace(",", "."));
+}
+
+function caretAfterAmountChars(formatted: string, significantCount: number): number {
+  if (significantCount <= 0) return 0;
+  let seen = 0;
+  for (let index = 0; index < formatted.length; index += 1) {
+    if (/[\d.,]/.test(formatted[index])) {
+      seen += 1;
+      if (seen === significantCount) return index + 1;
+    }
+  }
+  return formatted.length;
+}
+
+function GroupedAmountInput({
+  id,
+  value,
+  onValueChange,
+}: {
+  id?: string;
+  value: string;
+  onValueChange: (value: string) => void;
+}) {
+  return (
+    <Input
+      id={id}
+      inputMode="decimal"
+      autoComplete="off"
+      value={formatGroupedAmountInput(value)}
+      onChange={(event) => {
+        const input = event.currentTarget;
+        const caret = input.selectionStart ?? input.value.length;
+        const significantBefore = input.value.slice(0, caret).replace(/[^\d.,]/g, "").length;
+        const next = formatGroupedAmountInput(input.value);
+        onValueChange(next);
+        requestAnimationFrame(() => {
+          const position = caretAfterAmountChars(next, significantBefore);
+          input.setSelectionRange(position, position);
+        });
+      }}
+    />
+  );
+}
+
 function inputToCalculatorState(input: CustomsCalculatorInput): CalculatorPersistedState {
   const originCountry = isOriginCountry(input.originCountry)
     ? input.originCountry
@@ -1004,7 +1064,7 @@ export function CustomsCalculator({
 
   const amountOrZero = (enabled: boolean, raw: string) => {
     if (!enabled) return 0;
-    const value = Number(raw.replace(",", "."));
+    const value = parseGroupedAmount(raw);
     return Number.isFinite(value) && value >= 0 ? value : 0;
   };
 
@@ -1100,7 +1160,7 @@ export function CustomsCalculator({
           : undefined,
       powerHp: powerInputToHp(Number(powerHp.replace(",", ".")), powerUnit),
       volumeCc: Number(volumeCc.replace(",", ".")),
-      price: Number(price.replace(",", ".")),
+      price: parseGroupedAmount(price),
       customsPrice:
         age === "new" && Number.isFinite(customsPriceNumber) && customsPriceNumber > 0
           ? customsPriceNumber
@@ -1782,7 +1842,7 @@ export function CustomsCalculator({
       : "По умолчанию 12 000 CNY для авто до 3 лет и старше";
 
   const kazakhstanDeliveryRub =
-    Math.round(Number(deliveryUsd.replace(",", ".")) * rates.USD * 100) / 100;
+    Math.round(parseGroupedAmount(deliveryUsd) * rates.USD * 100) / 100;
 
   const calculatorInput: CustomsCalculatorInput = {
     originCountry,
@@ -1793,7 +1853,7 @@ export function CustomsCalculator({
     gvwKg: isN1g ? Number(gvwKg.replace(",", ".")) : undefined,
     powerHp: powerHpNumber,
     volumeCc: Number(volumeCc.replace(",", ".")),
-    price: Number(price.replace(",", ".")),
+    price: parseGroupedAmount(price),
     customsPrice: (() => {
       if (age !== "new") return undefined;
       const value = Number(customsPrice.replace(",", "."));
@@ -1823,7 +1883,13 @@ export function CustomsCalculator({
   return (
     <div
       id="customs-calculator"
-      className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]"
+      className={cn(
+        "grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]",
+        result &&
+          result.totalWithCar !== 0 &&
+          !embedded &&
+          "max-xl:pb-[4.75rem]",
+      )}
     >
       <Card className="border-0 shadow-card">
         <CardHeader>
@@ -2021,14 +2087,7 @@ export function CustomsCalculator({
             <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
               <div className="space-y-2">
                 <Label htmlFor="car-price">Стоимость автомобиля</Label>
-                <Input
-                  id="car-price"
-                  type="number"
-                  min={1}
-                  step="0.01"
-                  value={price}
-                  onChange={(event) => setPrice(event.target.value)}
-                />
+                <GroupedAmountInput id="car-price" value={price} onValueChange={setPrice} />
               </div>
               <div className="space-y-2">
                 <Label>Валюта</Label>
@@ -2231,13 +2290,10 @@ export function CustomsCalculator({
                     <Label htmlFor="parking-fee">
                       {expenseRoles.koreaParking.label}, {expenseRoles.koreaParking.currency}
                     </Label>
-                    <Input
+                    <GroupedAmountInput
                       id="parking-fee"
-                      type="number"
-                      min={0}
-                      step="1"
                       value={parkingFeeKrw}
-                      onChange={(event) => setParkingFeeKrw(event.target.value)}
+                      onValueChange={setParkingFeeKrw}
                     />
                     <FieldHint>
                       По умолчанию{" "}
@@ -2251,13 +2307,10 @@ export function CustomsCalculator({
                     <Label htmlFor="korea-docs">
                       {expenseRoles.koreaDocs.label}, {expenseRoles.koreaDocs.currency}
                     </Label>
-                    <Input
+                    <GroupedAmountInput
                       id="korea-docs"
-                      type="number"
-                      min={0}
-                      step="1"
                       value={koreaDocsDeliveryKrw}
-                      onChange={(event) => setKoreaDocsDeliveryKrw(event.target.value)}
+                      onValueChange={setKoreaDocsDeliveryKrw}
                     />
                     <FieldHint>
                       По умолчанию{" "}
@@ -2273,13 +2326,10 @@ export function CustomsCalculator({
                   <Label htmlFor="city-delivery">
                     {expenseRoles.cityDelivery.label}, {expenseRoles.cityDelivery.currency}
                   </Label>
-                  <Input
+                  <GroupedAmountInput
                     id="city-delivery"
-                    type="number"
-                    min={0}
-                    step="0.01"
                     value={cityDeliveryUsd}
-                    onChange={(event) => setCityDeliveryUsd(event.target.value)}
+                    onValueChange={setCityDeliveryUsd}
                   />
                   <FieldHint>
                     По умолчанию{" "}
@@ -2294,13 +2344,10 @@ export function CustomsCalculator({
                   <Label htmlFor="china-expenses">
                     {expenseRoles.chinaLocal.label}, {expenseRoles.chinaLocal.currency}
                   </Label>
-                  <Input
+                  <GroupedAmountInput
                     id="china-expenses"
-                    type="number"
-                    min={0}
-                    step="0.01"
                     value={chinaExpensesCny}
-                    onChange={(event) => setChinaExpensesCny(event.target.value)}
+                    onValueChange={setChinaExpensesCny}
                   />
                   <FieldHint>{chinaHint}</FieldHint>
                 </div>
@@ -2312,13 +2359,10 @@ export function CustomsCalculator({
                 <Label htmlFor="broker-fee">
                   {expenseRoles.broker.label}, {expenseRoles.broker.currency}
                 </Label>
-                <Input
+                <GroupedAmountInput
                   id="broker-fee"
-                  type="number"
-                  min={0}
-                  step="1"
                   value={brokerFeeRub}
-                  onChange={(event) => setBrokerFeeRub(event.target.value)}
+                  onValueChange={setBrokerFeeRub}
                 />
                 <FieldHint>
                   По умолчанию {expenseRoles.broker.defaultAmount.toLocaleString("ru-RU")}{" "}
@@ -2334,13 +2378,10 @@ export function CustomsCalculator({
                     <Label htmlFor="delivery-rub">
                       {expenseRoles.delivery.label}, {expenseRoles.delivery.currency}
                     </Label>
-                    <Input
+                    <GroupedAmountInput
                       id="delivery-rub"
-                      type="number"
-                      min={0}
-                      step="1"
                       value={deliveryRub}
-                      onChange={(event) => setDeliveryRub(event.target.value)}
+                      onValueChange={setDeliveryRub}
                     />
                     <FieldHint>
                       По умолчанию{" "}
@@ -2354,13 +2395,10 @@ export function CustomsCalculator({
                     <Label htmlFor="escort-rub">
                       {expenseRoles.escort.label}, {expenseRoles.escort.currency}
                     </Label>
-                    <Input
+                    <GroupedAmountInput
                       id="escort-rub"
-                      type="number"
-                      min={0}
-                      step="1"
                       value={escortRub}
-                      onChange={(event) => setEscortRub(event.target.value)}
+                      onValueChange={setEscortRub}
                     />
                   </div>
                 )}
@@ -2371,13 +2409,10 @@ export function CustomsCalculator({
                   <Label htmlFor="escort-rub">
                     {expenseRoles.escort.label}, {expenseRoles.escort.currency}
                   </Label>
-                  <Input
+                  <GroupedAmountInput
                     id="escort-rub"
-                    type="number"
-                    min={0}
-                    step="1"
                     value={escortRub}
-                    onChange={(event) => setEscortRub(event.target.value)}
+                    onValueChange={setEscortRub}
                   />
                 </div>
               )
@@ -2422,13 +2457,10 @@ export function CustomsCalculator({
                           <Label htmlFor="delivery-usd">
                             {expenseRoles.deliveryUsd.label}, {expenseRoles.deliveryUsd.currency}
                           </Label>
-                          <Input
+                          <GroupedAmountInput
                             id="delivery-usd"
-                            type="number"
-                            min={0}
-                            step="0.01"
                             value={deliveryUsd}
-                            onChange={(event) => setDeliveryUsd(event.target.value)}
+                            onValueChange={setDeliveryUsd}
                           />
                           <FieldHint>
                             По умолчанию{" "}
@@ -2447,13 +2479,10 @@ export function CustomsCalculator({
                           <Label htmlFor="delivery-rub">
                             {expenseRoles.delivery.label}, {expenseRoles.delivery.currency}
                           </Label>
-                          <Input
+                          <GroupedAmountInput
                             id="delivery-rub"
-                            type="number"
-                            min={0}
-                            step="1"
                             value={deliveryRub}
-                            onChange={(event) => setDeliveryRub(event.target.value)}
+                            onValueChange={setDeliveryRub}
                           />
                         </>
                       )
@@ -2464,13 +2493,10 @@ export function CustomsCalculator({
                       <Label htmlFor="escort-rub">
                         {expenseRoles.escort.label}, {expenseRoles.escort.currency}
                       </Label>
-                      <Input
+                      <GroupedAmountInput
                         id="escort-rub"
-                        type="number"
-                        min={0}
-                        step="1"
                         value={escortRub}
-                        onChange={(event) => setEscortRub(event.target.value)}
+                        onValueChange={setEscortRub}
                       />
                     </div>
                   )}
@@ -2483,16 +2509,13 @@ export function CustomsCalculator({
                 <Label htmlFor={`extra-expense-${item.id}`}>
                   {item.label}, {item.currency}
                 </Label>
-                <Input
+                <GroupedAmountInput
                   id={`extra-expense-${item.id}`}
-                  type="number"
-                  min={0}
-                  step="0.01"
                   value={extraAmounts[item.id] ?? String(item.defaultAmount)}
-                  onChange={(event) =>
+                  onValueChange={(next) =>
                     setExtraAmounts((current) => ({
                       ...current,
-                      [item.id]: event.target.value,
+                      [item.id]: next,
                     }))
                   }
                 />

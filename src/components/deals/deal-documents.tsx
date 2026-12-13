@@ -4,7 +4,9 @@ import { CheckCircle2, Download, FileText, Loader2, Trash2, Upload, XCircle } fr
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { MobileCameraButton } from "@/components/media/mobile-camera-button";
 import { Button } from "@/components/ui/button";
+import { isPhoneLayout, rememberOffline } from "@/lib/mobile-offline";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/hooks/use-auth";
 import { useCompanyWorkspace } from "@/hooks/use-company-workspace";
@@ -19,7 +21,7 @@ import {
 } from "@/lib/constants";
 import { canDeleteDealDocuments, canUploadDealDocuments, getClientRoleName } from "@/lib/permissions";
 import { DocumentItem } from "@/lib/types";
-import { formatDateTime } from "@/lib/utils";
+import { cn, formatDateTime } from "@/lib/utils";
 
 const ACCEPT =
   ".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,application/pdf,image/jpeg,image/png,image/webp";
@@ -145,6 +147,7 @@ function DocumentSlot({
   const isUploading = uploadingType === type;
   const isUpdatingStatus = statusUpdatingType === type;
   const isDeleting = deletingType === type;
+  const buttonClass = compact ? "w-full" : "w-full sm:w-auto";
 
   return (
     <div
@@ -187,9 +190,27 @@ function DocumentSlot({
         </div>
       </div>
 
-      <div className={`flex flex-wrap items-center gap-2 ${compact ? "mt-3" : "sm:shrink-0"}`}>
+      {canUpload && (
+        <input
+          ref={inputRef}
+          type="file"
+          accept={ACCEPT}
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) onUpload(type, file);
+          }}
+        />
+      )}
+
+      <div
+        className={cn(
+          "grid grid-cols-2 gap-2 [&>*]:min-w-0 [&>:last-child:nth-child(odd)]:col-span-2",
+          compact ? "mt-3" : "sm:flex sm:shrink-0 sm:flex-wrap sm:items-center sm:justify-end sm:[&>:last-child:nth-child(odd)]:col-span-1",
+        )}
+      >
         {hasFile && doc?.fileUrl && (
-          <Button variant="outline" size="sm" asChild>
+          <Button variant="outline" size="sm" className={buttonClass} asChild>
             <a
               href={getDownloadUrl(dealId, type, doc.fileUrl)}
               download={isLocalUpload(doc.fileUrl) ? (fileName ?? undefined) : undefined}
@@ -200,10 +221,36 @@ function DocumentSlot({
           </Button>
         )}
 
+        {canUpload && (
+          <Button
+            variant={hasFile ? "outline" : "brand"}
+            size="sm"
+            className={buttonClass}
+            disabled={isUploading}
+            onClick={onPickFile}
+          >
+            {isUploading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Upload className="h-4 w-4" />
+            )}
+            {hasFile ? "Заменить" : "Загрузить"}
+          </Button>
+        )}
+
+        {canUpload && (
+          <MobileCameraButton
+            className={buttonClass}
+            disabled={isUploading}
+            onPick={(file) => onUpload(type, file)}
+          />
+        )}
+
         {canVerify && hasFile && doc?.status === "RECEIVED" && (
           <Button
             variant="outline"
             size="sm"
+            className={buttonClass}
             disabled={isUpdatingStatus}
             onClick={() => onStatusChange(type, "VERIFIED")}
           >
@@ -220,6 +267,7 @@ function DocumentSlot({
           <Button
             variant="outline"
             size="sm"
+            className={buttonClass}
             disabled={isUpdatingStatus}
             onClick={() => onStatusChange(type, "RECEIVED")}
           >
@@ -237,7 +285,7 @@ function DocumentSlot({
             variant="outline"
             size="sm"
             disabled={isDeleting || isUploading}
-            className="text-destructive hover:text-destructive"
+            className={cn(buttonClass, "text-destructive hover:text-destructive")}
             onClick={() => onDelete(type)}
           >
             {isDeleting ? (
@@ -249,34 +297,6 @@ function DocumentSlot({
           </Button>
         )}
 
-        {canUpload && (
-          <>
-            <input
-              ref={inputRef}
-              type="file"
-              accept={ACCEPT}
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) onUpload(type, file);
-              }}
-            />
-
-            <Button
-              variant={hasFile ? "outline" : "brand"}
-              size="sm"
-              disabled={isUploading}
-              onClick={onPickFile}
-            >
-              {isUploading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Upload className="h-4 w-4" />
-              )}
-              {hasFile ? "Заменить" : "Загрузить"}
-            </Button>
-          </>
-        )}
       </div>
     </div>
   );
@@ -330,7 +350,20 @@ export function DealDocuments({
       toast.success(`${documentUploadLabel(type, settings.documentTypes)} загружен`);
       onUpdated?.();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Ошибка загрузки");
+      if (isPhoneLayout() && (err instanceof TypeError || !navigator.onLine)) {
+        await rememberOffline([
+          {
+            label: "Фото документа",
+            path: "/api/documents/upload",
+            method: "POST",
+            formFields: { dealId, type },
+            file: { field: "file", name: file.name, type: file.type, blob: file },
+          },
+        ]);
+        toast.message("Фото сохранится при появлении сети");
+      } else {
+        toast.error(err instanceof Error ? err.message : "Ошибка загрузки");
+      }
     } finally {
       setUploadingType(null);
       const input = inputRefs.current[type];

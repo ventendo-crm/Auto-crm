@@ -14,14 +14,14 @@ const POLL_INTERVAL_MS = 5000;
 export function useDealCommentsUnread(
   dealId: string,
   userId: string | undefined,
-  comments: CommentItem[],
+  comments: CommentItem[] | undefined,
   commentsTabActive: boolean,
 ): number {
   const [lastSeen, setLastSeen] = useState<string | null>(null);
-  const [liveComments, setLiveComments] = useState(comments);
+  const [liveComments, setLiveComments] = useState(comments ?? []);
 
   useEffect(() => {
-    setLiveComments(comments);
+    setLiveComments(comments ?? []);
   }, [comments]);
 
   useEffect(() => {
@@ -34,7 +34,7 @@ export function useDealCommentsUnread(
   }, [dealId, userId]);
 
   useEffect(() => {
-    if (!userId || commentsTabActive) return;
+    if (!userId || !dealId || commentsTabActive) return;
 
     let cancelled = false;
 

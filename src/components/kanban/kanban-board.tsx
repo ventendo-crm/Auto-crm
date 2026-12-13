@@ -25,6 +25,7 @@ import { useCompanyWorkspace } from "@/hooks/use-company-workspace";
 import { useIsAndroidWebView } from "@/hooks/use-is-android-webview";
 import { useIsMobile } from "@/hooks/use-is-mobile";
 import { api } from "@/lib/api-client";
+import { loadWithPhoneCache, sendOrQueue } from "@/lib/mobile-offline";
 import { androidBridge } from "@/lib/android-webview";
 import { STAGE_ORDER } from "@/lib/constants";
 import {
@@ -191,21 +192,70 @@ export function KanbanBoard() {
 
   const loadDeals = useCallback(async (query: KanbanQuery) => {
     setLoading(true);
+    const cacheKey = `kanban:${query.search}:${query.managerId}:${query.destinationCountry}`;
     try {
-      const result = await api.deals.list({
-        limit: 100,
-        search: query.search || undefined,
-        managerId: query.managerId !== ALL_MANAGERS ? query.managerId : undefined,
-        destinationCountry:
-          query.destinationCountry !== ALL_ORIGINS ? query.destinationCountry : undefined,
-      });
-      setDeals(result.items);
+      const result = await loadWithPhoneCache(cacheKey, () =>
+        api.deals.list({
+          limit: 100,
+          search: query.search || undefined,
+          managerId: query.managerId !== ALL_MANAGERS ? query.managerId : undefined,
+          destinationCountry:
+            query.destinationCountry !== ALL_ORIGINS ? query.destinationCountry : undefined,
+        }),
+      );
+      setDeals(result.data.items);
+      if (result.fromCache) {
+        toast.message("Показаны сохранённые сделки");
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Не удалось загрузить сделки");
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const changeDealStage = useCallback(
+    async (dealId: string, toStage: DealStageType) => {
+      const deal = deals.find((item) => item.id === dealId);
+      if (!deal || deal.currentStage === toStage) return;
+      if (!canDragDeal(user?.role.name, user?.id, deal.managerIds)) {
+        toast.error("Нет прав для перемещения этой сделки");
+        return;
+      }
+
+      const previousStage = deal.currentStage;
+      setSavingDealId(dealId);
+      setDeals((prev) =>
+        prev.map((item) =>
+          item.id === dealId
+            ? { ...item, currentStage: toStage, stageEnteredAt: new Date().toISOString() }
+            : item,
+        ),
+      );
+
+      try {
+        const result = await sendOrQueue({
+          label: `${deal.clientName}: этап`,
+          path: `/api/deals/${dealId}/stage`,
+          method: "PATCH",
+          json: { toStage },
+        });
+        toast.success(
+          result.status === "queued"
+            ? `${deal.clientName}: этап сохранится при появлении сети`
+            : `${deal.clientName}: ${stageLabel(previousStage)} → ${stageLabel(toStage)}`,
+        );
+      } catch (err) {
+        setDeals((prev) =>
+          prev.map((item) => (item.id === dealId ? { ...item, currentStage: previousStage } : item)),
+        );
+        toast.error(err instanceof Error ? err.message : "Не удалось изменить этап");
+      } finally {
+        setSavingDealId(null);
+      }
+    },
+    [deals, stageLabel, user?.id, user?.role.name],
+  );
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -428,6 +478,10 @@ export function KanbanBoard() {
                 canDrag={(deal) =>
                   dragEnabled && canDragDeal(user?.role.name, user?.id, deal.managerIds)
                 }
+                canChangeStage={(deal) =>
+                  isMobile && canDragDeal(user?.role.name, user?.id, deal.managerIds)
+                }
+                onStageChange={(dealId, stage) => void changeDealStage(dealId, stage)}
                 savingDealId={savingDealId}
               />
             ))

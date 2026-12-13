@@ -2,7 +2,7 @@ import "server-only";
 import { PrismaClient } from "@prisma/client";
 
 // Увеличивайте при изменении prisma/schema.prisma, чтобы dev-сервер подхватил новый клиент.
-const PRISMA_SCHEMA_VERSION = 16;
+const PRISMA_SCHEMA_VERSION = 17;
 
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
@@ -88,6 +88,59 @@ function ensureMaxBotColumns(client: PrismaClient): Promise<void> {
   return state.maxBotColumns;
 }
 
+const COLLEAGUE_REQUEST_SQL = [
+  `CREATE TABLE IF NOT EXISTS "deal_colleague_requests" (
+    "id" TEXT NOT NULL,
+    "dealId" TEXT NOT NULL,
+    "authorId" TEXT NOT NULL,
+    "assigneeId" TEXT NOT NULL,
+    "kind" TEXT NOT NULL,
+    "message" TEXT NOT NULL DEFAULT '',
+    "status" TEXT NOT NULL DEFAULT 'OPEN',
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "completedAt" TIMESTAMP(3),
+    CONSTRAINT "deal_colleague_requests_pkey" PRIMARY KEY ("id")
+  )`,
+  `CREATE INDEX IF NOT EXISTS "deal_colleague_requests_dealId_idx" ON "deal_colleague_requests"("dealId")`,
+  `CREATE INDEX IF NOT EXISTS "deal_colleague_requests_assigneeId_status_idx" ON "deal_colleague_requests"("assigneeId", "status")`,
+  `DO $$ BEGIN
+    ALTER TABLE "deal_colleague_requests"
+      ADD CONSTRAINT "deal_colleague_requests_dealId_fkey"
+      FOREIGN KEY ("dealId") REFERENCES "deals"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+  EXCEPTION WHEN duplicate_object THEN NULL;
+  END $$`,
+  `DO $$ BEGIN
+    ALTER TABLE "deal_colleague_requests"
+      ADD CONSTRAINT "deal_colleague_requests_authorId_fkey"
+      FOREIGN KEY ("authorId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+  EXCEPTION WHEN duplicate_object THEN NULL;
+  END $$`,
+  `DO $$ BEGIN
+    ALTER TABLE "deal_colleague_requests"
+      ADD CONSTRAINT "deal_colleague_requests_assigneeId_fkey"
+      FOREIGN KEY ("assigneeId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+  EXCEPTION WHEN duplicate_object THEN NULL;
+  END $$`,
+];
+
+function ensureColleagueRequestTable(client: PrismaClient): Promise<void> {
+  const state = globalForPrisma as typeof globalForPrisma & {
+    colleagueRequestTable?: Promise<void>;
+  };
+  if (!state.colleagueRequestTable) {
+    state.colleagueRequestTable = (async () => {
+      for (const sql of COLLEAGUE_REQUEST_SQL) {
+        await client.$executeRawUnsafe(sql);
+      }
+    })().catch((error) => {
+      state.colleagueRequestTable = undefined;
+      console.error("[auto-crm] failed to add colleague request table:", error);
+      throw error;
+    });
+  }
+  return state.colleagueRequestTable;
+}
+
 function ensureTaskReminderNotifyColumn(client: PrismaClient): Promise<void> {
   const state = globalForPrisma as typeof globalForPrisma & {
     taskReminderNotifyColumn?: Promise<void>;
@@ -123,6 +176,12 @@ function createPrismaClient() {
       reminder: {
         async $allOperations({ args, query }) {
           await ensureTaskReminderNotifyColumn(base);
+          return query(args);
+        },
+      },
+      dealColleagueRequest: {
+        async $allOperations({ args, query }) {
+          await ensureColleagueRequestTable(base);
           return query(args);
         },
       },

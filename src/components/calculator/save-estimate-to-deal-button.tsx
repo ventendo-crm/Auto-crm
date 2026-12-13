@@ -29,14 +29,25 @@ interface SaveEstimateToDealButtonProps {
   input: CustomsCalculatorInput;
   totalWithCar: number;
   disabled?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
 }
 
 export function SaveEstimateToDealButton({
   input,
   totalWithCar,
   disabled = false,
+  open: controlledOpen,
+  onOpenChange,
+  hideTrigger = false,
 }: SaveEstimateToDealButtonProps) {
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = (next: boolean) => {
+    onOpenChange?.(next);
+    if (controlledOpen === undefined) setUncontrolledOpen(next);
+  };
   const [deals, setDeals] = useState<DealListItem[]>([]);
   const [loadingDeals, setLoadingDeals] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -91,16 +102,18 @@ export function SaveEstimateToDealButton({
 
   return (
     <>
-      <Button
-        type="button"
-        variant="outline"
-        className="w-full"
-        disabled={disabled}
-        onClick={() => setOpen(true)}
-      >
-        <Save className="mr-1.5 h-4 w-4" />
-        Добавить в сделку
-      </Button>
+      {!hideTrigger && (
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full"
+          disabled={disabled}
+          onClick={() => setOpen(true)}
+        >
+          <Save className="mr-1.5 h-4 w-4" />
+          Добавить в сделку
+        </Button>
+      )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>

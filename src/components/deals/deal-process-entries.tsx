@@ -7,7 +7,9 @@ import { toast } from "sonner";
 import { MediaPreviewDialog } from "@/components/media/media-preview-dialog";
 import { MediaThumb } from "@/components/media/media-thumb";
 import { Badge } from "@/components/ui/badge";
+import { MobileCameraButton } from "@/components/media/mobile-camera-button";
 import { Button } from "@/components/ui/button";
+import { isPhoneLayout, rememberOffline } from "@/lib/mobile-offline";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Label } from "@/components/ui/label";
@@ -57,6 +59,7 @@ interface DealProcessEntriesProps {
   mediaPerEntryLabel: string;
   descriptionPlaceholder: string;
   entriesApi: ProcessEntriesApi;
+  mediaQueuePath?: (entryId: string) => string;
   headerExtra?: ReactNode;
   reloadKey?: number;
   onEntriesLoaded?: (entries: ProcessEntryItem[]) => void;
@@ -94,6 +97,7 @@ export function DealProcessEntries({
   mediaPerEntryLabel,
   descriptionPlaceholder,
   entriesApi,
+  mediaQueuePath,
   headerExtra,
   reloadKey = 0,
   onEntriesLoaded,
@@ -233,6 +237,7 @@ export function DealProcessEntries({
                 hideMediaCaptions={hideMediaCaptions}
                 showPublishActions={showPublishActions}
                 entriesApi={entriesApi}
+                mediaQueuePath={mediaQueuePath}
                 onUpdated={handleUpdateEntry}
                 onChanged={onChanged}
                 onDeleted={() => void handleDeleteEntry(entry.id)}
@@ -289,6 +294,7 @@ function ProcessEntryCard({
   hideMediaCaptions,
   showPublishActions,
   entriesApi,
+  mediaQueuePath,
   onUpdated,
   onChanged,
   onDeleted,
@@ -307,6 +313,7 @@ function ProcessEntryCard({
   hideMediaCaptions: boolean;
   showPublishActions: boolean;
   entriesApi: ProcessEntriesApi;
+  mediaQueuePath?: (entryId: string) => string;
   onUpdated: (entry: ProcessEntryItem) => void;
   onChanged?: () => void;
   onDeleted: () => void;
@@ -371,7 +378,20 @@ function ProcessEntryCard({
       onChanged?.();
       toast.success(`Загружено файлов: ${uploaded.length}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Ошибка загрузки");
+      const queuePath = mediaQueuePath?.(entry.id);
+      if (queuePath && isPhoneLayout() && (err instanceof TypeError || !navigator.onLine)) {
+        await rememberOffline(
+          list.map((file) => ({
+            label: `Фото: ${file.name}`,
+            path: queuePath,
+            method: "POST" as const,
+            file: { field: "files", name: file.name, type: file.type, blob: file },
+          })),
+        );
+        toast.message("Фото сохранится при появлении сети");
+      } else {
+        toast.error(err instanceof Error ? err.message : "Ошибка загрузки");
+      }
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -494,6 +514,10 @@ function ProcessEntryCard({
               onChange={(e) => {
                 if (e.target.files?.length) void handleUpload(e.target.files);
               }}
+            />
+            <MobileCameraButton
+              disabled={uploading || slotsLeft <= 0}
+              onPick={(file) => void handleUpload([file])}
             />
             <Button
               type="button"

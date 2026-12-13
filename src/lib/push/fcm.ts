@@ -61,10 +61,6 @@ export async function sendFcmToUser(userId: string, payload: BrowserPushPayload)
 
   const response = await getMessaging().sendEachForMulticast({
     tokens: devices.map((device) => device.token),
-    notification: {
-      title: payload.title,
-      body,
-    },
     data: {
       url,
       title: payload.title,
@@ -72,9 +68,6 @@ export async function sendFcmToUser(userId: string, payload: BrowserPushPayload)
     },
     android: {
       priority: "high",
-      notification: {
-        channelId: "importcrm_default",
-      },
     },
   });
 

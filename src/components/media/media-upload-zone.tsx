@@ -2,12 +2,16 @@
 
 import { ImagePlus, Loader2, Upload, Video } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
+import { toast } from "sonner";
+import { MobileCameraButton } from "@/components/media/mobile-camera-button";
+import { isPhoneLayout, rememberOffline } from "@/lib/mobile-offline";
 import { cn, formatFileSize } from "@/lib/utils";
 import { MEDIA_FILE_ACCEPT } from "@/lib/validators/media";
 
 interface MediaUploadZoneProps {
   onUpload: (files: File[]) => Promise<void>;
   disabled?: boolean;
+  queuePath?: string;
 }
 
 interface PendingFile {
@@ -17,7 +21,7 @@ interface PendingFile {
   error?: string;
 }
 
-export function MediaUploadZone({ onUpload, disabled }: MediaUploadZoneProps) {
+export function MediaUploadZone({ onUpload, disabled, queuePath }: MediaUploadZoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [pending, setPending] = useState<PendingFile[]>([]);
@@ -43,6 +47,19 @@ export function MediaUploadZone({ onUpload, disabled }: MediaUploadZoneProps) {
         setPending((prev) => prev.map((p) => ({ ...p, status: "done" })));
         setTimeout(() => setPending([]), 1500);
       } catch (err) {
+        if (queuePath && isPhoneLayout() && (err instanceof TypeError || !navigator.onLine)) {
+          await rememberOffline(
+            files.map((file) => ({
+              label: `Фото: ${file.name}`,
+              path: queuePath,
+              method: "POST" as const,
+              file: { field: "files", name: file.name, type: file.type, blob: file },
+            })),
+          );
+          setPending((prev) => prev.map((item) => ({ ...item, status: "done" })));
+          toast.message("Фото сохранится при появлении сети");
+          return;
+        }
         const message = err instanceof Error ? err.message : "Ошибка загрузки";
         setPending((prev) =>
           prev.map((p) => ({ ...p, status: "error", error: message })),
@@ -51,7 +68,7 @@ export function MediaUploadZone({ onUpload, disabled }: MediaUploadZoneProps) {
         setUploading(false);
       }
     },
-    [disabled, onUpload],
+    [disabled, onUpload, queuePath],
   );
 
   const handleDrop = useCallback(
@@ -119,6 +136,10 @@ export function MediaUploadZone({ onUpload, disabled }: MediaUploadZoneProps) {
           )}
           или нажмите для выбора
         </div>
+      </div>
+
+      <div className="md:hidden">
+        <MobileCameraButton disabled={disabled || uploading} onPick={(file) => void processFiles([file])} />
       </div>
 
       <input

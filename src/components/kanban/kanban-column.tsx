@@ -16,6 +16,8 @@ interface KanbanColumnProps {
   isOver?: boolean;
   dragEnabled?: boolean;
   canDrag: (deal: DealListItem) => boolean;
+  canChangeStage?: (deal: DealListItem) => boolean;
+  onStageChange?: (dealId: string, stage: DealStageType) => void;
   savingDealId?: string | null;
 }
 
@@ -26,6 +28,8 @@ export function KanbanColumn({
   isOver,
   dragEnabled = true,
   canDrag,
+  canChangeStage,
+  onStageChange,
   savingDealId,
 }: KanbanColumnProps) {
   const { setNodeRef, isOver: isDroppableOver } = useDroppable({
@@ -78,6 +82,8 @@ export function KanbanColumn({
                 deal={deal}
                 compact={compact}
                 canDrag={canDrag(deal)}
+                canChangeStage={canChangeStage?.(deal)}
+                onStageChange={onStageChange}
                 isSaving={savingDealId === deal.id}
               />
             ))}

@@ -65,22 +65,22 @@ export function DealFinancialSummaryCard({ deal, reloadToken = 0 }: DealFinancia
   }, [load, reloadToken]);
 
   return (
-    <Card className="border-0 shadow-card">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
+    <Card className="border-0 bg-transparent shadow-none">
+      <CardHeader className="px-0 pb-3 pt-0">
+        <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
           <Wallet className="h-4 w-4" />
           Финансовая сводка
         </CardTitle>
         <CardDescription>Только для менеджера и администратора</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-0 pb-0">
         {loading || !summary ? (
           <div className="flex justify-center py-8">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="space-y-2 rounded-lg border bg-muted/20 p-4">
+            <div className="space-y-2">
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 От клиента
               </p>
@@ -93,7 +93,7 @@ export function DealFinancialSummaryCard({ deal, reloadToken = 0 }: DealFinancia
               />
             </div>
 
-            <div className="space-y-2 rounded-lg border bg-muted/20 p-4">
+            <div className="space-y-2">
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 Затраты
               </p>
@@ -104,7 +104,7 @@ export function DealFinancialSummaryCard({ deal, reloadToken = 0 }: DealFinancia
               />
             </div>
 
-            <div className="rounded-lg border border-brand/20 bg-brand-muted/30 p-4">
+            <div className="space-y-2">
               <SummaryRow
                 label="Ориентировочная маржа"
                 value={formatCurrency(summary.estimatedMargin)}

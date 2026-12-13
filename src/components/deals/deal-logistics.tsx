@@ -39,6 +39,7 @@ interface DealLogisticsProps {
   shipment?: Shipment | null;
   canEdit?: boolean;
   onUpdated?: () => void;
+  plain?: boolean;
 }
 
 export function DealLogistics({
@@ -46,6 +47,7 @@ export function DealLogistics({
   shipment,
   canEdit = false,
   onUpdated,
+  plain = false,
 }: DealLogisticsProps) {
   const [form, setForm] = useState<ShipmentForm>(() => toForm(shipment));
   const [saving, setSaving] = useState(false);
@@ -74,9 +76,9 @@ export function DealLogistics({
   };
 
   return (
-    <Card className="border-0 shadow-card">
-      <CardHeader className="flex flex-row items-center justify-between gap-3">
-        <CardTitle className="text-base">Логистика</CardTitle>
+    <Card className={plain ? "border-0 bg-transparent shadow-none" : "border-0 shadow-card"}>
+      <CardHeader className={plain ? "flex flex-row items-center justify-between gap-3 space-y-0 px-0 pb-3 pt-0" : "flex flex-row items-center justify-between gap-3"}>
+        <CardTitle className={plain ? "text-sm font-medium text-muted-foreground" : "text-base"}>Логистика</CardTitle>
         {canEdit && (
           <Button size="sm" onClick={() => void handleSave()} disabled={saving}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
@@ -84,9 +86,9 @@ export function DealLogistics({
           </Button>
         )}
       </CardHeader>
-      <CardContent className="grid gap-3 sm:grid-cols-2">
+      <CardContent className={plain ? "grid gap-x-6 gap-y-4 px-0 pb-0 sm:grid-cols-2" : "grid gap-3 sm:grid-cols-2"}>
         {FIELDS.map(({ key, label }) => (
-          <div key={key} className="rounded-lg border p-3">
+          <div key={key} className={plain ? undefined : "rounded-lg border p-3"}>
             {canEdit ? (
               <div className="space-y-2">
                 <Label htmlFor={`shipment-${key}`} className="text-xs text-muted-foreground">

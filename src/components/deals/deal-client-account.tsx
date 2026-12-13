@@ -219,14 +219,14 @@ export function DealClientAccount({ deal, canManage = false, onUpdated }: DealCl
   };
 
   return (
-    <Card className="border-0 shadow-card">
-      <CardHeader>
-        <CardTitle className="text-base">Личный кабинет клиента</CardTitle>
+    <Card className="border-0 bg-transparent shadow-none">
+      <CardHeader className="px-0 pb-3 pt-0">
+        <CardTitle className="text-sm font-medium text-muted-foreground">Личный кабинет клиента</CardTitle>
         <CardDescription>
           Клиент сможет войти и видеть только свою карточку сделки
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-4 px-0 pb-0">
         {deal.clientUser ? (
           <div className="rounded-lg border p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
