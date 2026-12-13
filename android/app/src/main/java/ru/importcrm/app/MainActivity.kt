@@ -2,6 +2,7 @@ package ru.importcrm.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -38,7 +39,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.firebase.messaging.FirebaseMessaging
 
 class MainActivity : AppCompatActivity() {
-    private lateinit var webView: WebView
+    private lateinit var webView: NestedScrollWebView
     private lateinit var swipeRefresh: SwipeRefreshLayout
     private lateinit var errorView: View
     private lateinit var errorText: TextView
@@ -102,7 +103,9 @@ class MainActivity : AppCompatActivity() {
         errorText = findViewById(R.id.errorText)
         retryButton = findViewById(R.id.retryButton)
 
-        webAppBridge = WebAppBridge { updateSwipeRefreshState() }
+        webAppBridge = WebAppBridge { runOnUiThread { updateSwipeRefreshState() } }
+        webView.allowPullToRefresh = { webAppBridge.canPullToRefresh() }
+        (webView.parent as? android.view.View)?.isNestedScrollingEnabled = true
         webView.addJavascriptInterface(webAppBridge, "ImportCrmAndroid")
 
         applyWindowInsets()
@@ -115,7 +118,8 @@ class MainActivity : AppCompatActivity() {
         requestNotificationPermission()
         registerFcmToken()
 
-        if (savedInstanceState != null) {
+        val openedFromWidget = !intent?.getStringExtra(EXTRA_TARGET_URL).isNullOrBlank()
+        if (savedInstanceState != null && !openedFromWidget) {
             webView.restoreState(savedInstanceState)
         } else {
             openInitialUrl(intent)
@@ -136,6 +140,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         PushRegistrar.syncIfLoggedIn(this)
+        TodayWidgetProvider.refresh(this)
         injectScrollTracker()
     }
 
@@ -202,13 +207,15 @@ class MainActivity : AppCompatActivity() {
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                val url = request.url.toString()
-                return if (url.startsWith(AppConfig.BASE_URL)) {
-                    false
-                } else {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                    true
+                val uri = request.url
+                val host = uri.host.orEmpty()
+                val inApp = host == "importcrm.ru" || host.endsWith(".importcrm.ru")
+                val http = uri.scheme == "https" || uri.scheme == "http"
+                if (inApp && http) {
+                    return false
                 }
+                openExternalUrl(uri.toString())
+                return true
             }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
@@ -235,6 +242,12 @@ class MainActivity : AppCompatActivity() {
                 error: WebResourceError,
             ) {
                 if (!request.isForMainFrame) {
+                    return
+                }
+                // Next.js отменяет полную загрузку и открывает страницу сам.
+                // WebView сообщает об этом как об ошибке, хотя экран уже открывается.
+                val reason = error.description?.toString().orEmpty()
+                if (reason.contains("ERR_ABORTED", ignoreCase = true)) {
                     return
                 }
                 showError(getString(R.string.error_loading))
@@ -326,6 +339,21 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateBackNavigationState() {
         backPressedCallback.isEnabled = webView.canGoBack()
+    }
+
+    private fun openExternalUrl(url: String) {
+        val parsed = Uri.parse(url)
+        val target = if (parsed.scheme == "tg" && parsed.host == "user") {
+            val id = parsed.getQueryParameter("id")?.takeIf { it.all(Char::isDigit) && it.isNotEmpty() }
+            if (id != null) Uri.parse("tg://openmessage?user_id=$id") else parsed
+        } else {
+            parsed
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, target))
+        } catch (_: ActivityNotFoundException) {
+            // No app is installed for this link.
+        }
     }
 
     private fun openInitialUrl(intent: Intent?) {

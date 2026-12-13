@@ -12,11 +12,20 @@ export function isAndroidWebView(): boolean {
   return typeof navigator !== "undefined" && navigator.userAgent.includes("ImportCrmAndroid");
 }
 
+function callBridge(call: (bridge: NonNullable<Window["ImportCrmAndroid"]>) => void) {
+  try {
+    const bridge = window.ImportCrmAndroid;
+    if (bridge) call(bridge);
+  } catch {
+    // Нативный мост не должен ронять экран.
+  }
+}
+
 export const androidBridge = {
   setHorizontalGestureLock(locked: boolean) {
-    window.ImportCrmAndroid?.setHorizontalGestureLock?.(locked);
+    callBridge((bridge) => bridge.setHorizontalGestureLock?.(locked));
   },
   setPullToRefreshEnabled(enabled: boolean) {
-    window.ImportCrmAndroid?.setPullToRefreshEnabled?.(enabled);
+    callBridge((bridge) => bridge.setPullToRefreshEnabled?.(enabled));
   },
 };

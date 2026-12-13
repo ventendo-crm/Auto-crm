@@ -17,7 +17,9 @@ function linkedMessengerId(value?: string | null) {
 }
 
 function telegramProfileUrl(id: string) {
-  return `tg://user?id=${id}`;
+  // tg://user?id= is only for mentions inside a bot message. Android Telegram
+  // ignores it and just opens the app. openmessage opens that person's chat.
+  return `tg://openmessage?user_id=${id}`;
 }
 
 function maxProfileUrl(id: string) {

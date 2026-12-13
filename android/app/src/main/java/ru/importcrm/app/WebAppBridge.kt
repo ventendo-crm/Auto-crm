@@ -56,23 +56,48 @@ class WebAppBridge(
               window.__importCrmScrollHook = true;
 
               var scheduled = false;
-              function computeAtTop() {
-                if (window.scrollY > 1) return false;
-                var nodes = document.querySelectorAll('[data-scroll-container], main, [class*="overflow-y-auto"], [class*="overflow-auto"]');
+              var scrollerQuery = '.page-content, [data-scroll-container], main, [class*="overflow-y-auto"], [class*="overflow-y-scroll"], [class*="overflow-auto"]';
+
+              function watch(el) {
+                if (!el || el.__importCrmScrollWatch) return;
+                el.__importCrmScrollWatch = true;
+                el.addEventListener('scroll', report, { passive: true });
+              }
+
+              function watchScrollers() {
+                var nodes = document.querySelectorAll(scrollerQuery);
+                for (var i = 0; i < nodes.length; i++) watch(nodes[i]);
+              }
+
+              function isScrolled(el) {
+                return !!(el && el.scrollTop > 1);
+              }
+
+              function computeAtTop(target) {
+                if (window.scrollY > 1 || document.documentElement.scrollTop > 1 || document.body.scrollTop > 1) {
+                  return false;
+                }
+                var el = target && target.nodeType === 1 ? target : null;
+                while (el) {
+                  if (isScrolled(el)) return false;
+                  el = el.parentElement;
+                }
+                var nodes = document.querySelectorAll(scrollerQuery);
                 for (var i = 0; i < nodes.length; i++) {
-                  var el = nodes[i];
-                  if (el.scrollHeight > el.clientHeight + 1 && el.scrollTop > 1) {
-                    return false;
-                  }
+                  if (isScrolled(nodes[i])) return false;
                 }
                 return true;
               }
 
+              function publish(atTop) {
+                if (window.ImportCrmAndroid && window.ImportCrmAndroid.setPageAtTop) {
+                  window.ImportCrmAndroid.setPageAtTop(atTop);
+                }
+              }
+
               function reportNow() {
                 scheduled = false;
-                if (window.ImportCrmAndroid && window.ImportCrmAndroid.setPageAtTop) {
-                  window.ImportCrmAndroid.setPageAtTop(computeAtTop());
-                }
+                publish(computeAtTop(null));
               }
 
               function report() {
@@ -82,13 +107,23 @@ class WebAppBridge(
               }
 
               window.__importCrmReportScroll = report;
+              document.addEventListener('touchstart', function (event) {
+                publish(computeAtTop(event.target));
+              }, { capture: true, passive: true });
+              document.addEventListener('touchmove', function (event) {
+                publish(computeAtTop(event.target));
+              }, { capture: true, passive: true });
               document.addEventListener('scroll', report, { capture: true, passive: true });
               window.addEventListener('resize', report, { passive: true });
               window.addEventListener('popstate', report);
-              new MutationObserver(report).observe(document.body, {
+              new MutationObserver(function () {
+                watchScrollers();
+                report();
+              }).observe(document.body, {
                 childList: true,
                 subtree: true,
               });
+              watchScrollers();
               report();
             })();
         """

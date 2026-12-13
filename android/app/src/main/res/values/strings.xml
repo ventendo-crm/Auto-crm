@@ -6,4 +6,13 @@
     <string name="error_offline">Нет интернета. Показана сохранённая версия, если она есть.</string>
     <string name="retry">Повторить</string>
     <string name="choose_file">Выберите файл</string>
+    <string name="widget_name">Сегодня</string>
+    <string name="widget_description">Напоминания на сегодня и новая сделка</string>
+    <string name="widget_heading">Сегодня</string>
+    <string name="widget_new_deal">Новая сделка</string>
+    <string name="widget_sign_in">Войдите в приложение</string>
+    <string name="widget_empty">На сегодня напоминаний нет</string>
+    <string name="widget_failed">Не удалось обновить</string>
+    <string name="widget_overdue">Просрочено</string>
+    <string name="widget_today">Сегодня</string>
 </resources>

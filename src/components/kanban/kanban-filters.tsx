@@ -37,6 +37,8 @@ interface KanbanFiltersProps {
   onCompactViewChange: (value: boolean) => void;
   canCreate: boolean;
   onDealCreated: () => void;
+  createOpen?: boolean;
+  onCreateOpenChange?: (open: boolean) => void;
 }
 
 function FilterToggle({
@@ -81,6 +83,8 @@ export function KanbanFilters({
   onCompactViewChange,
   canCreate,
   onDealCreated,
+  createOpen,
+  onCreateOpenChange,
 }: KanbanFiltersProps) {
   const [customOrigins, setCustomOrigins] = useState<CustomCalculatorOrigin[]>([]);
 
@@ -129,7 +133,7 @@ export function KanbanFilters({
         </form>
 
         {canCreate && (
-          <CreateDealDialog onCreated={onDealCreated}>
+          <CreateDealDialog open={createOpen} onOpenChange={onCreateOpenChange} onCreated={onDealCreated}>
             <Button variant="brand" size="sm" className="w-full lg:w-auto">
               <Plus className="h-4 w-4" />
               Новая сделка

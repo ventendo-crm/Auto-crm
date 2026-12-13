@@ -25,15 +25,27 @@ import { canAssignDealManager, getClientRoleName } from "@/lib/permissions";
 interface CreateDealDialogProps {
   children: React.ReactNode;
   onCreated?: () => void;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
-export function CreateDealDialog({ children, onCreated }: CreateDealDialogProps) {
+export function CreateDealDialog({
+  children,
+  onCreated,
+  open: openProp,
+  onOpenChange,
+}: CreateDealDialogProps) {
   const { user } = useAuth();
   const { settings } = useCompanyWorkspace();
   const role = getClientRoleName(user);
   const canAssignManagers = role && user ? canAssignDealManager(role, user.id) : false;
   const customFields = enabledCustomDealFields(settings.customDealFields);
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = openProp ?? uncontrolledOpen;
+  const setOpen = (next: boolean) => {
+    onOpenChange?.(next);
+    if (openProp === undefined) setUncontrolledOpen(next);
+  };
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
     clientName: "",

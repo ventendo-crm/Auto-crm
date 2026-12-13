@@ -116,9 +116,27 @@ export function KanbanBoard() {
   const [activeDeal, setActiveDeal] = useState<DealListItem | null>(null);
   const [overStage, setOverStage] = useState<DealStageType | null>(null);
   const [savingDealId, setSavingDealId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const isAdmin = user?.role.name === "ADMIN";
   const canCreate = isAdmin || user?.role.name === "MANAGER";
+
+  useEffect(() => {
+    if (!canCreate) return;
+    if (new URLSearchParams(window.location.search).get("new") === "1") {
+      setCreateOpen(true);
+    }
+  }, [canCreate]);
+
+  const handleCreateOpenChange = useCallback((open: boolean) => {
+    setCreateOpen(open);
+    if (open) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("new") !== "1") return;
+    url.searchParams.delete("new");
+    const next = `${url.pathname}${url.search}`;
+    window.history.replaceState(window.history.state, "", next);
+  }, []);
 
   useEffect(() => {
     try {
@@ -441,6 +459,8 @@ export function KanbanBoard() {
         onCompactViewChange={handleCompactViewChange}
         canCreate={canCreate}
         onDealCreated={() => loadDeals(currentQuery)}
+        createOpen={createOpen}
+        onCreateOpenChange={handleCreateOpenChange}
       />
 
       <DndContext

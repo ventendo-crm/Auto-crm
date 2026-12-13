@@ -32,7 +32,6 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 
 import { useAuth } from "@/hooks/use-auth";
 import { useCompanyWorkspace } from "@/hooks/use-company-workspace";
-import { useIsShortScreen } from "@/hooks/use-is-mobile";
 import { useScrollToTabPanel } from "@/hooks/use-scroll-to-tab-panel";
 import { api } from "@/lib/api-client";
 import { notifyInboxChanged } from "@/lib/inbox-events";
@@ -41,7 +40,6 @@ import { getDealManagers } from "@/lib/deal-manager-list";
 import { canClearDealHistory, canCommentOnDeal, canManageDealClient, canManageDealExpenses, canManageDealReminders, canUploadDealDocuments, canViewDealFinances, getClientRoleName, ROLES } from "@/lib/permissions";
 import type { DealActivityItem } from "@/lib/services/deal-activity";
 import { DealDetail } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
 const DEAL_PAGE_TABS = new Set([
   "overview",
@@ -68,7 +66,6 @@ export default function DealPage() {
   const [financeTick, setFinanceTick] = useState(0);
   const [noteFocus, setNoteFocus] = useState(0);
   const appliedQueryTab = useRef(false);
-  const shortScreen = useIsShortScreen();
   const requestedTab = searchParams.get("tab");
   const notificationId = searchParams.get("notification");
 
@@ -211,22 +208,11 @@ export default function DealPage() {
       <DealHeader deal={deal} canDelete={canDeleteDeal} onChanged={refreshDeal} />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="absolute inset-x-0 top-0 z-30 md:hidden">
-          <div className="bg-background/40 px-4 pb-2 pt-2 backdrop-blur-xl">
-            <DealPageTabsNav
-              groups={tabGroups}
-              className="static top-auto z-auto mx-0 border-0 bg-transparent px-0 pb-0 pt-0 shadow-none backdrop-blur-none"
-            />
-          </div>
-          <div className="h-5 bg-gradient-to-b from-background/40 to-transparent" />
-        </div>
-
-      <div
-        className={cn(
-          "page-content min-h-0 max-md:pb-24",
-          shortScreen ? "max-md:pt-20" : "max-md:pt-[8.75rem]",
-        )}
-      >
+      <div className="page-content min-h-0 max-md:pb-24">
+        <DealPageTabsNav
+          groups={tabGroups}
+          className="static top-auto z-auto mb-4 border-0 bg-transparent shadow-none backdrop-blur-none md:hidden"
+        />
         <div className="hidden flex-col gap-6 md:flex">
         <div className="flex flex-row flex-wrap items-center gap-4">
           <div className="flex flex-row items-center gap-3">
@@ -252,7 +238,7 @@ export default function DealPage() {
           <DealPageTabsNav groups={tabGroups} />
         </div>
 
-          <div id="tab-panel-content" className="max-md:scroll-mt-48 max-md:!mt-0 md:scroll-mt-12" aria-hidden />
+          <div id="tab-panel-content" className="max-md:scroll-mt-2 max-md:!mt-0 md:scroll-mt-12" aria-hidden />
 
           <TabsContent value="overview" className="space-y-8">
             <DealOverviewSummary
