@@ -1,7 +1,7 @@
 "use client";
 
 import { ClipboardPaste, Copy, FolderOpen, ImagePlus, Loader2, Plus, RefreshCw, RotateCcw, Send, Share2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { toast } from "sonner";
 import { AddOfferToDealButton } from "@/components/calculator/add-offer-to-deal-button";
 import {
@@ -314,7 +314,14 @@ export function CalculatorOfferWorkspace() {
   const { settings } = useCompanyWorkspace();
   const captionTemplate = settings.offerLinkCaptionTemplate;
   const equipmentGroups = settings.offerEquipmentGroups ?? [];
-  const captureApiRef = useRef<CalculatorCaptureApi | null>(null);
+  const captureRefs = useRef(new Map<string, MutableRefObject<CalculatorCaptureApi | null>>());
+  const captureRefFor = (id: string) => {
+    const existing = captureRefs.current.get(id);
+    if (existing) return existing;
+    const created: MutableRefObject<CalculatorCaptureApi | null> = { current: null };
+    captureRefs.current.set(id, created);
+    return created;
+  };
   const photoInputRef = useRef<HTMLInputElement>(null);
   const addPhotosRef = useRef<(fileList: FileList | File[]) => number>(() => 0);
   const [selectionTitle, setSelectionTitle] = useState("");
@@ -344,7 +351,11 @@ export function CalculatorOfferWorkspace() {
   );
   const previousVariant = activeIndex > 0 ? variants[activeIndex - 1]! : null;
   const filledCount = variants.filter((variant) =>
-    variantHasContent(variant, variant.id === active.id, captureApiRef.current),
+    variantHasContent(
+      variant,
+      variant.id === active.id,
+      captureRefFor(variant.id).current,
+    ),
   ).length;
 
   const restoreDraftFromSession = () => {
@@ -502,29 +513,41 @@ export function CalculatorOfferWorkspace() {
     setVariants((current) => current.map((variant) => (variant.id === id ? { ...variant, ...patch } : variant)));
   };
 
-  const snapshotActive = async (list: OfferVariant[] = variantsRef.current): Promise<OfferVariant[]> => {
-    const id = activeIdRef.current;
-    const captureApi = captureApiRef.current;
+  const snapshotVariant = async (variant: OfferVariant): Promise<OfferVariant> => {
+    const captureApi = captureRefFor(variant.id).current;
     let estimateFile: File | null | undefined;
     if (captureApi?.canCapture()) {
       try {
         estimateFile = await captureApi.captureJpeg();
       } catch {
-        throw new Error("Не удалось обновить картинку расчёта — нажмите Рассчитать и попробуйте ещё раз");
+        const label = variant.vehicleTitle.trim() || "этот вариант";
+        throw new Error(
+          `Не удалось обновить картинку расчёта (${label}) — откройте вариант, нажмите Рассчитать и попробуйте ещё раз`,
+        );
       }
     }
     const total = captureApi?.totalWithCar() ?? null;
     const liveInput = captureApi?.currentInput() ?? null;
-    return list.map((variant) => {
-      if (variant.id !== id) return variant;
-      const keepLiveCalc = Boolean(liveInput && (variant.calcInput || captureApi?.canCapture()));
-      return {
-        ...variant,
-        calcInput: keepLiveCalc ? liveInput : variant.calcInput,
-        estimateFile: estimateFile ?? variant.estimateFile,
-        totalLabel: total != null ? formatCurrency(total) : variant.totalLabel,
-      };
-    });
+    const keepLiveCalc = Boolean(liveInput && (variant.calcInput || captureApi?.canCapture()));
+    return {
+      ...variant,
+      calcInput: keepLiveCalc ? liveInput : variant.calcInput,
+      estimateFile: estimateFile ?? variant.estimateFile,
+      totalLabel: total != null ? formatCurrency(total) : variant.totalLabel,
+    };
+  };
+
+  const snapshotActive = async (list: OfferVariant[] = variantsRef.current): Promise<OfferVariant[]> => {
+    const id = activeIdRef.current;
+    return Promise.all(list.map((variant) => (variant.id === id ? snapshotVariant(variant) : variant)));
+  };
+
+  const snapshotAll = async (list: OfferVariant[] = variantsRef.current): Promise<OfferVariant[]> => {
+    const next: OfferVariant[] = [];
+    for (const variant of list) {
+      next.push(await snapshotVariant(variant));
+    }
+    return next;
   };
 
   const addPhotos = (fileList: FileList | File[]) => {
@@ -609,7 +632,7 @@ export function CalculatorOfferWorkspace() {
       toast.error("Сначала посчитайте предыдущий вариант");
       return;
     }
-    const onto = captureApiRef.current?.currentInput() ?? active.calcInput;
+    const onto = captureRefFor(active.id).current?.currentInput() ?? active.calcInput;
     updateActive({
       calcInput: copyOfferCalcCharacteristics(from, onto),
       calcEpoch: active.calcEpoch + 1,
@@ -638,32 +661,19 @@ export function CalculatorOfferWorkspace() {
     toast.success("Комплектация скопирована с предыдущего варианта");
   };
 
-  const handleAddVariant = async () => {
+  const handleAddVariant = () => {
     if (variants.length >= OFFER_MAX_ITEMS) {
       toast.error(`Не больше ${OFFER_MAX_ITEMS} авто в одной подборке`);
       return;
     }
-    setSwitching(true);
-    try {
-      const nextList = await snapshotActive();
-      const created = createVariant();
-      setVariants([...nextList, created]);
-      setActiveId(created.id);
-    } finally {
-      setSwitching(false);
-    }
+    const created = createVariant();
+    setVariants((current) => [...current, created]);
+    setActiveId(created.id);
   };
 
-  const handleSelectVariant = async (id: string) => {
+  const handleSelectVariant = (id: string) => {
     if (id === activeId) return;
-    setSwitching(true);
-    try {
-      const nextList = await snapshotActive();
-      setVariants(nextList);
-      setActiveId(id);
-    } finally {
-      setSwitching(false);
-    }
+    setActiveId(id);
   };
 
   const handleRemoveVariant = async (id: string) => {
@@ -686,7 +696,11 @@ export function CalculatorOfferWorkspace() {
 
   const collectFilledItems = (list: OfferVariant[]) =>
     list.filter((variant) =>
-      variantHasContent(variant, variant.id === activeIdRef.current, captureApiRef.current),
+      variantHasContent(
+        variant,
+        variant.id === activeIdRef.current,
+        captureRefFor(variant.id).current,
+      ),
     );
 
   const publishOfferLink = async (list: OfferVariant[]) => {
@@ -775,7 +789,7 @@ export function CalculatorOfferWorkspace() {
   const handleShare = async () => {
     setSharing(true);
     try {
-      const list = await snapshotActive();
+      const list = await snapshotAll();
       setVariants(list);
       const items = collectFilledItems(list);
       if (items.length === 0) {
@@ -849,7 +863,7 @@ export function CalculatorOfferWorkspace() {
     }
     setUpdating(true);
     try {
-      const list = await snapshotActive();
+      const list = await snapshotAll();
       setVariants(list);
       const { items } = await updateExistingOfferLink(list, createdToken);
       toast.success(items.length > 1 ? "Подборка обновлена" : "Ссылка обновлена", {
@@ -1220,38 +1234,60 @@ export function CalculatorOfferWorkspace() {
         </CardContent>
       </Card>
 
-      <CustomsCalculator
-        key={`${active.id}-${active.calcEpoch}`}
-        captureApiRef={captureApiRef}
-        embedded
-        persistLocal={false}
-        initialInput={active.calcInput}
-        embeddedActions={
-          previousVariant ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-auto whitespace-normal py-2 text-left"
-              disabled={busy}
-              onClick={handleCopyPreviousSpecs}
+      <div className="relative">
+        {variants.map((variant) => {
+          const isActive = variant.id === active.id;
+          const variantIndex = variants.findIndex((item) => item.id === variant.id);
+          const previous = variantIndex > 0 ? variants[variantIndex - 1]! : null;
+          return (
+            <div
+              key={variant.id}
+              data-offer-variant={variant.id}
+              data-offer-variant-active={isActive ? "true" : "false"}
+              className={
+                isActive
+                  ? undefined
+                  : "pointer-events-none fixed top-0 w-[24rem] -translate-x-[120vw]"
+              }
+              aria-hidden={!isActive}
+              inert={!isActive ? true : undefined}
             >
-              <Copy className="h-3.5 w-3.5 shrink-0" />
-              Скопировать характеристики с предыдущего варианта
-            </Button>
-          ) : null
-        }
-        onCalculated={(input, result) => {
-          const id = activeIdRef.current;
-          setVariants((current) =>
-            current.map((variant) =>
-              variant.id === id
-                ? { ...variant, calcInput: input, totalLabel: formatCurrency(result.totalWithCar) }
-                : variant,
-            ),
+              <CustomsCalculator
+                key={`${variant.id}-${variant.calcEpoch}`}
+                captureApiRef={captureRefFor(variant.id)}
+                embedded
+                persistLocal={false}
+                idPrefix={`${variant.id}-`}
+                initialInput={variant.calcInput}
+                embeddedActions={
+                  isActive && previous ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-auto whitespace-normal py-2 text-left"
+                      disabled={busy}
+                      onClick={handleCopyPreviousSpecs}
+                    >
+                      <Copy className="h-3.5 w-3.5 shrink-0" />
+                      Скопировать характеристики с предыдущего варианта
+                    </Button>
+                  ) : null
+                }
+                onCalculated={(input, result) => {
+                  setVariants((current) =>
+                    current.map((item) =>
+                      item.id === variant.id
+                        ? { ...item, calcInput: input, totalLabel: formatCurrency(result.totalWithCar) }
+                        : item,
+                    ),
+                  );
+                }}
+              />
+            </div>
           );
-        }}
-      />
+        })}
+      </div>
 
       <div className="sticky bottom-3 z-30 space-y-3">
         {createdLink && (
@@ -1324,7 +1360,7 @@ export function CalculatorOfferWorkspace() {
             disabled={busy}
             selectionTitle={selectionTitle}
             collectItems={async () => {
-              const list = await snapshotActive();
+              const list = await snapshotAll();
               setVariants(list);
               return collectFilledItems(list).map(toOfferFormItem);
             }}

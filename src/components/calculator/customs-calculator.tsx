@@ -840,6 +840,7 @@ interface CustomsCalculatorProps {
   captureApiRef?: MutableRefObject<CalculatorCaptureApi | null>;
   embedded?: boolean;
   persistLocal?: boolean;
+  idPrefix?: string;
   initialInput?: CustomsCalculatorInput | null;
   onCalculated?: (input: CustomsCalculatorInput, result: CustomsCalculatorResult) => void;
   searchSuggestion?: QuickSearchSuggestion | null;
@@ -851,12 +852,14 @@ export function CustomsCalculator({
   captureApiRef,
   embedded = false,
   persistLocal = true,
+  idPrefix = "",
   initialInput = null,
   onCalculated,
   searchSuggestion = null,
   onSearchSuggestionApplied,
   embeddedActions,
 }: CustomsCalculatorProps = {}) {
+  const fid = (id: string) => (idPrefix ? `${idPrefix}${id}` : id);
   const { user } = useAuth();
   const isMobile = useIsMobile();
   const [shareSupported, setShareSupported] = useState(false);
@@ -1882,7 +1885,7 @@ export function CustomsCalculator({
 
   return (
     <div
-      id="customs-calculator"
+      id={fid("customs-calculator")}
       className={cn(
         "grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]",
         result &&
@@ -1930,9 +1933,9 @@ export function CustomsCalculator({
               </DialogHeader>
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="preset-name">Название</Label>
+                  <Label htmlFor={fid("preset-name")}>Название</Label>
                   <Input
-                    id="preset-name"
+                    id={fid("preset-name")}
                     value={presetName}
                     onChange={(event) => setPresetName(event.target.value.slice(0, 60))}
                     placeholder="Например: Changan Q05 льготный"
@@ -2086,8 +2089,8 @@ export function CustomsCalculator({
 
             <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
               <div className="space-y-2">
-                <Label htmlFor="car-price">Стоимость автомобиля</Label>
-                <GroupedAmountInput id="car-price" value={price} onValueChange={setPrice} />
+                <Label htmlFor={fid("car-price")}>Стоимость автомобиля</Label>
+                <GroupedAmountInput id={fid("car-price")} value={price} onValueChange={setPrice} />
               </div>
               <div className="space-y-2">
                 <Label>Валюта</Label>
@@ -2115,9 +2118,9 @@ export function CustomsCalculator({
 
             {age === "new" && (
               <div className="space-y-2">
-                <Label htmlFor="customs-price">Стоимость для таможни</Label>
+                <Label htmlFor={fid("customs-price")}>Стоимость для таможни</Label>
                 <Input
-                  id="customs-price"
+                  id={fid("customs-price")}
                   type="number"
                   min={0}
                   step="0.01"
@@ -2135,14 +2138,14 @@ export function CustomsCalculator({
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="power-hp">
+                  <Label htmlFor={fid("power-hp")}>
                     {isElectric ? "30-ти минутная мощность" : "Мощность"}
                     {powerUnit === "kw" ? ", кВт" : ", л.с."}
                   </Label>
                   <PowerUnitToggle value={powerUnit} onChange={handlePowerUnitChange} />
                 </div>
                 <Input
-                  id="power-hp"
+                  id={fid("power-hp")}
                   type="number"
                   min={1}
                   step="0.1"
@@ -2169,9 +2172,9 @@ export function CustomsCalculator({
                   )}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="volume-cc">Объём двигателя, см³</Label>
+                <Label htmlFor={fid("volume-cc")}>Объём двигателя, см³</Label>
                 <Input
-                  id="volume-cc"
+                  id={fid("volume-cc")}
                   type="number"
                   min={1}
                   step="1"
@@ -2185,9 +2188,9 @@ export function CustomsCalculator({
 
             {isN1g && (
               <div className="space-y-2">
-                <Label htmlFor="gvw-kg">Полная масса, кг</Label>
+                <Label htmlFor={fid("gvw-kg")}>Полная масса, кг</Label>
                 <Input
-                  id="gvw-kg"
+                  id={fid("gvw-kg")}
                   type="number"
                   min={1}
                   max={N1G_MAX_GVW_KG}
@@ -2205,7 +2208,7 @@ export function CustomsCalculator({
 
             <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-3">
               <input
-                id="recycling-fee-2027"
+                id={fid("recycling-fee-2027")}
                 type="checkbox"
                 className="h-4 w-4 shrink-0 rounded border-input accent-primary"
                 checked={recyclingFee2027}
@@ -2287,11 +2290,11 @@ export function CustomsCalculator({
               <>
                 {expenseRoles.koreaParking && (
                   <div className="space-y-2">
-                    <Label htmlFor="parking-fee">
+                    <Label htmlFor={fid("parking-fee")}>
                       {expenseRoles.koreaParking.label}, {expenseRoles.koreaParking.currency}
                     </Label>
                     <GroupedAmountInput
-                      id="parking-fee"
+                      id={fid("parking-fee")}
                       value={parkingFeeKrw}
                       onValueChange={setParkingFeeKrw}
                     />
@@ -2304,11 +2307,11 @@ export function CustomsCalculator({
                 )}
                 {expenseRoles.koreaDocs && (
                   <div className="space-y-2">
-                    <Label htmlFor="korea-docs">
+                    <Label htmlFor={fid("korea-docs")}>
                       {expenseRoles.koreaDocs.label}, {expenseRoles.koreaDocs.currency}
                     </Label>
                     <GroupedAmountInput
-                      id="korea-docs"
+                      id={fid("korea-docs")}
                       value={koreaDocsDeliveryKrw}
                       onValueChange={setKoreaDocsDeliveryKrw}
                     />
@@ -2323,11 +2326,11 @@ export function CustomsCalculator({
             ) : isKyrgyzstan ? (
               expenseRoles.cityDelivery && (
                 <div className="space-y-2">
-                  <Label htmlFor="city-delivery">
+                  <Label htmlFor={fid("city-delivery")}>
                     {expenseRoles.cityDelivery.label}, {expenseRoles.cityDelivery.currency}
                   </Label>
                   <GroupedAmountInput
-                    id="city-delivery"
+                    id={fid("city-delivery")}
                     value={cityDeliveryUsd}
                     onValueChange={setCityDeliveryUsd}
                   />
@@ -2341,11 +2344,11 @@ export function CustomsCalculator({
             ) : (
               expenseRoles.chinaLocal && (
                 <div className="space-y-2">
-                  <Label htmlFor="china-expenses">
+                  <Label htmlFor={fid("china-expenses")}>
                     {expenseRoles.chinaLocal.label}, {expenseRoles.chinaLocal.currency}
                   </Label>
                   <GroupedAmountInput
-                    id="china-expenses"
+                    id={fid("china-expenses")}
                     value={chinaExpensesCny}
                     onValueChange={setChinaExpensesCny}
                   />
@@ -2356,11 +2359,11 @@ export function CustomsCalculator({
 
             {expenseRoles.broker && (
               <div className="space-y-2">
-                <Label htmlFor="broker-fee">
+                <Label htmlFor={fid("broker-fee")}>
                   {expenseRoles.broker.label}, {expenseRoles.broker.currency}
                 </Label>
                 <GroupedAmountInput
-                  id="broker-fee"
+                  id={fid("broker-fee")}
                   value={brokerFeeRub}
                   onValueChange={setBrokerFeeRub}
                 />
@@ -2375,11 +2378,11 @@ export function CustomsCalculator({
               <div className="grid gap-4 sm:grid-cols-2">
                 {expenseRoles.delivery && (
                   <div className="space-y-2">
-                    <Label htmlFor="delivery-rub">
+                    <Label htmlFor={fid("delivery-rub")}>
                       {expenseRoles.delivery.label}, {expenseRoles.delivery.currency}
                     </Label>
                     <GroupedAmountInput
-                      id="delivery-rub"
+                      id={fid("delivery-rub")}
                       value={deliveryRub}
                       onValueChange={setDeliveryRub}
                     />
@@ -2392,11 +2395,11 @@ export function CustomsCalculator({
                 )}
                 {expenseRoles.escort && (
                   <div className="space-y-2">
-                    <Label htmlFor="escort-rub">
+                    <Label htmlFor={fid("escort-rub")}>
                       {expenseRoles.escort.label}, {expenseRoles.escort.currency}
                     </Label>
                     <GroupedAmountInput
-                      id="escort-rub"
+                      id={fid("escort-rub")}
                       value={escortRub}
                       onValueChange={setEscortRub}
                     />
@@ -2406,11 +2409,11 @@ export function CustomsCalculator({
             ) : isKyrgyzstan ? (
               expenseRoles.escort && (
                 <div className="space-y-2">
-                  <Label htmlFor="escort-rub">
+                  <Label htmlFor={fid("escort-rub")}>
                     {expenseRoles.escort.label}, {expenseRoles.escort.currency}
                   </Label>
                   <GroupedAmountInput
-                    id="escort-rub"
+                    id={fid("escort-rub")}
                     value={escortRub}
                     onValueChange={setEscortRub}
                   />
@@ -2454,11 +2457,11 @@ export function CustomsCalculator({
                     {deliveryRoute === "kazakhstan" ? (
                       expenseRoles.deliveryUsd ? (
                         <>
-                          <Label htmlFor="delivery-usd">
+                          <Label htmlFor={fid("delivery-usd")}>
                             {expenseRoles.deliveryUsd.label}, {expenseRoles.deliveryUsd.currency}
                           </Label>
                           <GroupedAmountInput
-                            id="delivery-usd"
+                            id={fid("delivery-usd")}
                             value={deliveryUsd}
                             onValueChange={setDeliveryUsd}
                           />
@@ -2476,11 +2479,11 @@ export function CustomsCalculator({
                     ) : (
                       expenseRoles.delivery && (
                         <>
-                          <Label htmlFor="delivery-rub">
+                          <Label htmlFor={fid("delivery-rub")}>
                             {expenseRoles.delivery.label}, {expenseRoles.delivery.currency}
                           </Label>
                           <GroupedAmountInput
-                            id="delivery-rub"
+                            id={fid("delivery-rub")}
                             value={deliveryRub}
                             onValueChange={setDeliveryRub}
                           />
@@ -2490,11 +2493,11 @@ export function CustomsCalculator({
                   </div>
                   {expenseRoles.escort && (
                     <div className="space-y-2">
-                      <Label htmlFor="escort-rub">
+                      <Label htmlFor={fid("escort-rub")}>
                         {expenseRoles.escort.label}, {expenseRoles.escort.currency}
                       </Label>
                       <GroupedAmountInput
-                        id="escort-rub"
+                        id={fid("escort-rub")}
                         value={escortRub}
                         onValueChange={setEscortRub}
                       />
@@ -2506,11 +2509,11 @@ export function CustomsCalculator({
 
             {extraExpenseItems.map((item) => (
               <div key={item.id} className="space-y-2">
-                <Label htmlFor={`extra-expense-${item.id}`}>
+                <Label htmlFor={fid(`extra-expense-${item.id}`)}>
                   {item.label}, {item.currency}
                 </Label>
                 <GroupedAmountInput
-                  id={`extra-expense-${item.id}`}
+                  id={fid(`extra-expense-${item.id}`)}
                   value={extraAmounts[item.id] ?? String(item.defaultAmount)}
                   onValueChange={(next) =>
                     setExtraAmounts((current) => ({
@@ -2556,11 +2559,11 @@ export function CustomsCalculator({
             <div className="grid gap-3 sm:grid-cols-2">
               {(Object.keys(DEFAULT_EXCHANGE_RATES) as Array<keyof ExchangeRates>).map((code) => (
                 <div key={code} className="space-y-1.5">
-                  <Label htmlFor={`rate-${code}`} className="text-xs text-muted-foreground">
+                  <Label htmlFor={fid(`rate-${code}`)} className="text-xs text-muted-foreground">
                     {code}
                   </Label>
                   <Input
-                    id={`rate-${code}`}
+                    id={fid(`rate-${code}`)}
                     type="number"
                     min={code === "KRW" ? 0.001 : 0.01}
                     step={code === "KRW" ? "0.001" : "0.01"}
