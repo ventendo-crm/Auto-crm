@@ -14,6 +14,9 @@ object PushRegistrar {
     private const val TAG = "PushRegistrar"
     private const val PREFS = "importcrm_prefs"
     private const val KEY_FCM = "fcm_token"
+    private val syncLock = Any()
+    private var syncInFlight = false
+    private var syncedToken: String? = null
 
     fun saveToken(context: Context, token: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -30,9 +33,16 @@ object PushRegistrar {
 
     fun syncIfLoggedIn(context: Context) {
         val token = getToken(context) ?: return
+        synchronized(syncLock) {
+            if (token == syncedToken || syncInFlight) return
+        }
         val cookie = CookieManager.getInstance().getCookie(AppConfig.BASE_URL) ?: return
         if (!cookie.contains("auth-token=")) {
             return
+        }
+        synchronized(syncLock) {
+            if (token == syncedToken || syncInFlight) return
+            syncInFlight = true
         }
 
         Thread {
@@ -58,11 +68,15 @@ object PushRegistrar {
                 }
 
                 val code = connection.responseCode
-                if (code !in 200..299) {
+                if (code in 200..299) {
+                    synchronized(syncLock) { syncedToken = token }
+                } else {
                     Log.w(TAG, "FCM sync failed with HTTP $code")
                 }
             } catch (error: Exception) {
                 Log.e(TAG, "FCM sync error: ${error.message}")
+            } finally {
+                synchronized(syncLock) { syncInFlight = false }
             }
         }.start()
     }

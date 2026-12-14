@@ -11,7 +11,9 @@ export const GET = withAuth(async (_request, { user }) => {
 
   try {
     const board = await getTodayBoard(user);
-    return ok(serialize(board));
+    const response = ok(serialize(board));
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
   } catch (err) {
     if (err instanceof Error && err.message === "FORBIDDEN") {
       return error("Недостаточно прав", 403);

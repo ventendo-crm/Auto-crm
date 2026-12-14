@@ -4,6 +4,7 @@ declare global {
       setPageAtTop?: (atTop: boolean) => void;
       setHorizontalGestureLock?: (locked: boolean) => void;
       setPullToRefreshEnabled?: (enabled: boolean) => void;
+      refreshTodayWidget?: () => void;
     };
   }
 }
@@ -29,3 +30,10 @@ export const androidBridge = {
     callBridge((bridge) => bridge.setPullToRefreshEnabled?.(enabled));
   },
 };
+
+export function notifyTodayChanged() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("importcrm-today-changed"));
+  }
+  callBridge((bridge) => bridge.refreshTodayWidget?.());
+}

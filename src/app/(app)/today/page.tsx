@@ -50,6 +50,20 @@ export default function TodayPage() {
 
   useEffect(() => {
     void load();
+    const refreshIfVisible = () => {
+      if (document.visibilityState === "hidden") return;
+      void load();
+    };
+    window.addEventListener("focus", refreshIfVisible);
+    window.addEventListener("pageshow", refreshIfVisible);
+    window.addEventListener("importcrm-today-changed", refreshIfVisible);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    return () => {
+      window.removeEventListener("focus", refreshIfVisible);
+      window.removeEventListener("pageshow", refreshIfVisible);
+      window.removeEventListener("importcrm-today-changed", refreshIfVisible);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+    };
   }, [load]);
 
   return (

@@ -22,6 +22,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -47,7 +48,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var retryButton: Button
 
     private lateinit var webAppBridge: WebAppBridge
-    private var safeTopCssPx = 0f
+    private val staticAssetCache by lazy { StaticAssetCache(applicationContext) }
     private var safeBottomCssPx = 0f
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
@@ -106,7 +107,10 @@ class MainActivity : AppCompatActivity() {
         errorText = findViewById(R.id.errorText)
         retryButton = findViewById(R.id.retryButton)
 
-        webAppBridge = WebAppBridge { runOnUiThread { updateSwipeRefreshState() } }
+        webAppBridge = WebAppBridge(
+            onRefreshPolicyChanged = { runOnUiThread { updateSwipeRefreshState() } },
+            onTasksChanged = { TodayWidgetProvider.refresh(applicationContext) },
+        )
         webView.allowPullToRefresh = { webAppBridge.canPullToRefresh() }
         (webView.parent as? android.view.View)?.isNestedScrollingEnabled = true
         webView.addJavascriptInterface(webAppBridge, "ImportCrmAndroid")
@@ -147,14 +151,19 @@ class MainActivity : AppCompatActivity() {
         injectScrollTracker()
     }
 
+    override fun onPause() {
+        TodayWidgetProvider.refresh(this)
+        super.onPause()
+    }
+
     private fun applyWindowInsets() {
-        ViewCompat.setOnApplyWindowInsetsListener(swipeRefresh) { _, windowInsets ->
+        ViewCompat.setOnApplyWindowInsetsListener(swipeRefresh) { view, windowInsets ->
             val insets = windowInsets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
             )
             val density = resources.displayMetrics.density.coerceAtLeast(1f)
-            safeTopCssPx = insets.top / density
             safeBottomCssPx = insets.bottom / density
+            view.setPadding(insets.left, insets.top, insets.right, 0)
             publishSafeArea()
             syncSystemBarIcons()
             WindowInsetsCompat.CONSUMED
@@ -164,23 +173,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun publishSafeArea() {
         if (!::webView.isInitialized) return
-        val top = safeTopCssPx
         val bottom = safeBottomCssPx
         val script = """
             (function(){
-              var top = $top;
               var bottom = $bottom;
               var root = document.documentElement;
-              root.style.setProperty('--android-safe-top', top + 'px');
+              root.style.setProperty('--android-safe-top', '0px');
               root.style.setProperty('--android-safe-bottom', bottom + 'px');
               var header = document.querySelector('header');
               if (header) {
-                var pad = parseFloat(getComputedStyle(header).paddingTop) || 0;
-                if (pad + 1 < top) {
-                  header.style.paddingTop = top + 'px';
-                  header.style.height = 'auto';
-                  header.style.minHeight = 'calc(3.5rem + ' + top + 'px)';
-                }
+                header.style.paddingTop = '0px';
+                header.style.height = '';
+                header.style.minHeight = '';
               }
               var nav = document.querySelector('nav[aria-label="Основная навигация"]');
               if (!nav) return;
@@ -207,6 +211,7 @@ class MainActivity : AppCompatActivity() {
                 val controller = WindowInsetsControllerCompat(window, webView)
                 controller.isAppearanceLightStatusBars = !dark
                 controller.isAppearanceLightNavigationBars = !dark
+                swipeRefresh.setBackgroundColor(if (dark) 0xFF0C0A09.toInt() else 0xFFFFFFFF.toInt())
             }
         }
     }
@@ -259,9 +264,21 @@ class MainActivity : AppCompatActivity() {
             displayZoomControls = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             userAgentString = userAgentString + AppConfig.USER_AGENT_SUFFIX
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                // Проверка Safe Browsing перед каждым переходом добавляет секунды.
+                // Приложение открывает только свой сайт.
+                safeBrowsingEnabled = false
+            }
         }
 
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest,
+            ): WebResourceResponse? {
+                return staticAssetCache.intercept(request)
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
                 val host = uri.host.orEmpty()

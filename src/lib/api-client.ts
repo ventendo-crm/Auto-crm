@@ -501,7 +501,7 @@ export const api = {
   },
 
   reminders: {
-    today: () => request<ReminderItem[]>("/api/reminders"),
+    today: () => request<ReminderItem[]>("/api/reminders", { cache: "no-store" }),
     listByDeal: (dealId: string) => request<ReminderItem[]>(`/api/deals/${dealId}/reminders`),
     create: (dealId: string, data: { title: string; dueDate: string }) =>
       request<ReminderItem>(`/api/deals/${dealId}/reminders`, {
@@ -1122,7 +1122,7 @@ export const api = {
   },
 
   today: {
-    get: () => request<TodayBoard>("/api/today"),
+    get: () => request<TodayBoard>("/api/today", { cache: "no-store" }),
   },
 
   notifications: {

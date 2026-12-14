@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useCompanyWorkspace } from "@/hooks/use-company-workspace";
 import { api } from "@/lib/api-client";
+import { notifyTodayChanged } from "@/lib/android-webview";
 import {
   COLLEAGUE_REQUEST_LABELS,
   colleagueRequestKindLabel,
@@ -256,6 +257,7 @@ export function DealWorkItems({
       setText("");
       setDueDate("");
       setReminders(await api.reminders.listByDeal(dealId));
+      notifyTodayChanged();
       toast.success("Задача добавлена");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Не удалось создать задачу");
@@ -268,6 +270,7 @@ export function DealWorkItems({
     try {
       await api.reminders.update(reminder.id, { completed: !reminder.completed });
       setReminders(await api.reminders.listByDeal(dealId));
+      notifyTodayChanged();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Не удалось обновить");
     }
@@ -277,6 +280,7 @@ export function DealWorkItems({
     try {
       await api.reminders.delete(id);
       setReminders((current) => current.filter((item) => item.id !== id));
+      notifyTodayChanged();
       toast.success("Задача удалена");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Не удалось удалить");

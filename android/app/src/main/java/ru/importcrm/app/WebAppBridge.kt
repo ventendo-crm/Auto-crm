@@ -4,6 +4,7 @@ import android.webkit.JavascriptInterface
 
 class WebAppBridge(
     private val onRefreshPolicyChanged: () -> Unit,
+    private val onTasksChanged: () -> Unit,
 ) {
     @Volatile
     var pageAtTop: Boolean = false
@@ -35,6 +36,11 @@ class WebAppBridge(
         }
         horizontalGestureLock = locked
         onRefreshPolicyChanged()
+    }
+
+    @JavascriptInterface
+    fun refreshTodayWidget() {
+        onTasksChanged()
     }
 
     @JavascriptInterface
