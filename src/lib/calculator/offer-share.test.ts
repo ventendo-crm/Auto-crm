@@ -11,6 +11,7 @@ import {
   parseOfferCarYear,
   parseOfferMileageKm,
   parseOfferShareTokenFromInput,
+  publicOfferFilePath,
 } from "@/lib/calculator/offer-share";
 
 describe("offer link captions", () => {
@@ -83,5 +84,20 @@ describe("offer share token from pasted text", () => {
   it("rejects short or empty input", () => {
     assert.equal(parseOfferShareTokenFromInput(""), null);
     assert.equal(parseOfferShareTokenFromInput("/o/abc"), null);
+  });
+});
+
+describe("publicOfferFilePath", () => {
+  const token = "ab".repeat(24);
+
+  it("appends a revision so an updated estimate is not served from cache", () => {
+    assert.equal(
+      publicOfferFilePath(token, "i01-estimate.jpg"),
+      `/api/public/offers/${token}/files/i01-estimate.jpg`,
+    );
+    assert.equal(
+      publicOfferFilePath(token, "i01-estimate.jpg", "2026-12-14T18:00:00.000Z"),
+      `/api/public/offers/${token}/files/i01-estimate.jpg?v=2026-12-14T18%3A00%3A00.000Z`,
+    );
   });
 });

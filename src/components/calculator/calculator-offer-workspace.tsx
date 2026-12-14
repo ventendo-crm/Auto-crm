@@ -51,7 +51,7 @@ const STORAGE_CALC = "crm-offer-calc";
 const STORAGE_LAST_TOKEN = "crm-offer-last-token";
 
 async function fileFromOfferUrl(url: string, fileName: string): Promise<File> {
-  const response = await fetch(url);
+  const response = await fetch(url, { cache: "no-store" });
   if (!response.ok) {
     throw new Error("Не удалось загрузить файлы подборки");
   }
@@ -510,7 +510,7 @@ export function CalculatorOfferWorkspace() {
       try {
         estimateFile = await captureApi.captureJpeg();
       } catch {
-        estimateFile = undefined;
+        throw new Error("Не удалось обновить картинку расчёта — нажмите Рассчитать и попробуйте ещё раз");
       }
     }
     const total = captureApi?.totalWithCar() ?? null;

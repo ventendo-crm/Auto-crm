@@ -182,8 +182,11 @@ export function publicOfferPath(token: string): string {
   return `/o/${token}`;
 }
 
-export function publicOfferFilePath(token: string, fileName: string): string {
-  return `/api/public/offers/${token}/files/${encodeURIComponent(fileName)}`;
+export function publicOfferFilePath(token: string, fileName: string, revision?: string | null): string {
+  const path = `/api/public/offers/${token}/files/${encodeURIComponent(fileName)}`;
+  const stamp = revision?.trim();
+  if (!stamp) return path;
+  return `${path}?v=${encodeURIComponent(stamp)}`;
 }
 
 export function resolvePublicOfferAbsoluteUrl(token: string): string {
