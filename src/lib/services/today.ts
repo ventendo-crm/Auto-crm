@@ -7,7 +7,6 @@ import { listTodayReminders } from "@/lib/services/reminders";
 const LIST_LIMIT = 20;
 const STALE_DAYS = 7;
 const COMMENT_HOURS = 48;
-const ARRIVAL_DAYS = 3;
 
 const dealSelect = {
   id: true,
@@ -23,12 +22,6 @@ const dealSelect = {
 function startOfDay(date: Date): Date {
   const copy = new Date(date);
   copy.setHours(0, 0, 0, 0);
-  return copy;
-}
-
-function endOfDay(date: Date): Date {
-  const copy = new Date(date);
-  copy.setHours(23, 59, 59, 999);
   return copy;
 }
 
@@ -51,7 +44,6 @@ export async function getTodayBoard(user: AuthUser) {
   const now = new Date();
   const staleBefore = new Date(now.getTime() - STALE_DAYS * 24 * 60 * 60 * 1000);
   const commentsSince = new Date(now.getTime() - COMMENT_HOURS * 60 * 60 * 1000);
-  const arrivalEnd = endOfDay(new Date(now.getTime() + ARRIVAL_DAYS * 24 * 60 * 60 * 1000));
   const openStage = { currentStage: { not: DealStageType.DELIVERY } };
 
   const [reminders, staleDeals, comments, arrivals] = await Promise.all([
@@ -82,14 +74,9 @@ export async function getTodayBoard(user: AuthUser) {
     }),
     prisma.deal.findMany({
       where: {
-        AND: [
-          access,
-          openStage,
-          { expectedArrival: { gte: startOfDay(now), lte: arrivalEnd } },
-        ],
+        AND: [access, openStage, { expectedArrival: { gte: startOfDay(now) } }],
       },
       orderBy: { expectedArrival: "asc" },
-      take: LIST_LIMIT,
       select: dealSelect,
     }),
   ]);

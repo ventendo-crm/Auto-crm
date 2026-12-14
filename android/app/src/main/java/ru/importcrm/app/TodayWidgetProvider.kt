@@ -41,7 +41,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
         private const val PREFS = "today_widget"
         private const val CACHE_KEY = "reminders"
         private const val LATE_COLOR = 0xFFB91C1C.toInt()
-        private const val WHEN_COLOR = 0xFF44403C.toInt()
+        private const val WHEN_COLOR = 0xFF78716C.toInt()
 
         fun refresh(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
@@ -229,6 +229,11 @@ class TodayWidgetProvider : AppWidgetProvider() {
                 return
             }
             views.setViewVisibility(row, View.VISIBLE)
+            views.setInt(
+                row,
+                "setBackgroundResource",
+                if (item.late) R.drawable.widget_row_late else R.drawable.widget_row,
+            )
             views.setTextViewText(whenId, item.whenLabel)
             views.setTextColor(whenId, if (item.late) LATE_COLOR else WHEN_COLOR)
             views.setTextViewText(titleId, item.title)

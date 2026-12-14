@@ -83,7 +83,7 @@ export default function TodayPage() {
             <Section title="Напоминания">
               {board.reminders.length === 0 && <Empty text="На сегодня напоминаний нет" />}
               {board.reminders.map((item) => (
-                <Link key={item.id} href={`/deals/${item.dealId}`} className="block rounded-lg border p-3">
+                <Link key={item.id} href={`/deals/${item.dealId}#deal-work`} className="block rounded-lg border p-3">
                   <p className="text-sm font-medium">{item.title}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {item.deal?.clientName ?? "Сделка"} · {formatDate(item.dueDate)}
@@ -115,7 +115,7 @@ export default function TodayPage() {
               ))}
             </Section>
             <Section title="Ожидаемое прибытие">
-              {board.arrivals.length === 0 && <Empty text="В ближайшие дни прибытий нет" />}
+              {board.arrivals.length === 0 && <Empty text="Ожидаемых прибытий нет" />}
               {board.arrivals.map((item) => (
                 <Link key={item.id} href={`/deals/${item.id}`} className="flex items-center justify-between gap-3 rounded-lg border p-3">
                   <div>

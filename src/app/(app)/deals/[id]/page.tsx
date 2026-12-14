@@ -13,8 +13,7 @@ import { DealMobileActions } from "@/components/deals/deal-mobile-actions";
 import { DealDocuments } from "@/components/deals/deal-documents";
 import { DealExpenses } from "@/components/deals/deal-expenses";
 import { DealFinancialSummaryCard } from "@/components/deals/deal-financial-summary";
-import { DealColleagueRequests } from "@/components/deals/deal-colleague-requests";
-import { DealTasksAndReminders } from "@/components/deals/deal-tasks-and-reminders";
+import { DealWorkItems } from "@/components/deals/deal-work-items";
 import { DealHeader } from "@/components/deals/deal-header";
 import { DealInfo } from "@/components/deals/deal-info";
 import { DealImportProcess } from "@/components/deals/deal-import-process";
@@ -89,6 +88,24 @@ export default function DealPage() {
   }, [notificationId]);
 
   useScrollToTabPanel(activeTab);
+
+  useEffect(() => {
+    if (!deal || activeTab !== "overview") return;
+    if (window.location.hash !== "#deal-work") return;
+
+    const align = () => {
+      const block = document.getElementById("deal-work");
+      const scroller = document.querySelector(".page-content");
+      if (!block || !(scroller instanceof HTMLElement)) return;
+      const delta = block.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      if (Math.abs(delta - 16) < 12) return;
+      scroller.scrollTo({ top: scroller.scrollTop + delta - 16, behavior: "auto" });
+    };
+
+    align();
+    const timers = [250, 700, 1500].map((delay) => window.setTimeout(align, delay));
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [deal, activeTab]);
 
   const canManageDeal = deal ? canManageDealClient(user, deal) : false;
 
@@ -293,22 +310,17 @@ export default function DealPage() {
             </div>
             </div>
 
-            <DealTasksAndReminders
+            <DealWorkItems
               dealId={deal.id}
               currentStage={deal.currentStage}
+              managers={getDealManagers(deal)}
               canManageSettings={canManageDeal}
               canManageTasks={canManageReminders}
+              canSend={Boolean(user) && canManageDeal}
+              currentUserId={user?.id ?? ""}
+              isAdmin={role === ROLES.ADMIN}
+              calculatorEnabled={settings.modules.calculator}
             />
-            {user && (
-              <DealColleagueRequests
-                dealId={deal.id}
-                managers={getDealManagers(deal)}
-                canSend={canManageDeal}
-                currentUserId={user.id}
-                isAdmin={role === ROLES.ADMIN}
-                calculatorEnabled={settings.modules.calculator}
-              />
-            )}
           </TabsContent>
 
           <TabsContent value="documents" className="space-y-4">

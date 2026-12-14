@@ -34,6 +34,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.firebase.messaging.FirebaseMessaging
@@ -46,6 +47,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var retryButton: Button
 
     private lateinit var webAppBridge: WebAppBridge
+    private var safeTopCssPx = 0f
+    private var safeBottomCssPx = 0f
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var cameraOutputUri: Uri? = null
@@ -145,14 +148,67 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyWindowInsets() {
-        ViewCompat.setOnApplyWindowInsetsListener(swipeRefresh) { view, windowInsets ->
+        ViewCompat.setOnApplyWindowInsetsListener(swipeRefresh) { _, windowInsets ->
             val insets = windowInsets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
             )
-            view.setPadding(insets.left, insets.top, insets.right, insets.bottom)
-            windowInsets
+            val density = resources.displayMetrics.density.coerceAtLeast(1f)
+            safeTopCssPx = insets.top / density
+            safeBottomCssPx = insets.bottom / density
+            publishSafeArea()
+            syncSystemBarIcons()
+            WindowInsetsCompat.CONSUMED
         }
         ViewCompat.requestApplyInsets(swipeRefresh)
+    }
+
+    private fun publishSafeArea() {
+        if (!::webView.isInitialized) return
+        val top = safeTopCssPx
+        val bottom = safeBottomCssPx
+        val script = """
+            (function(){
+              var top = $top;
+              var bottom = $bottom;
+              var root = document.documentElement;
+              root.style.setProperty('--android-safe-top', top + 'px');
+              root.style.setProperty('--android-safe-bottom', bottom + 'px');
+              var header = document.querySelector('header');
+              if (header) {
+                var pad = parseFloat(getComputedStyle(header).paddingTop) || 0;
+                if (pad + 1 < top) {
+                  header.style.paddingTop = top + 'px';
+                  header.style.height = 'auto';
+                  header.style.minHeight = 'calc(3.5rem + ' + top + 'px)';
+                }
+              }
+              var nav = document.querySelector('nav[aria-label="Основная навигация"]');
+              if (!nav) return;
+              var navPad = parseFloat(getComputedStyle(nav).paddingBottom) || 0;
+              if (navPad + 1 < bottom) nav.style.paddingBottom = bottom + 'px';
+              var shell = nav.parentElement;
+              if (!shell) return;
+              var shellPad = parseFloat(getComputedStyle(shell).paddingBottom) || 0;
+              if (shellPad + 1 < 56 + bottom) {
+                shell.style.paddingBottom = 'calc(3.5rem + ' + bottom + 'px)';
+              }
+            })();
+        """.trimIndent()
+        webView.post { webView.evaluateJavascript(script, null) }
+    }
+
+    private fun syncSystemBarIcons() {
+        if (!::webView.isInitialized) return
+        webView.post {
+            webView.evaluateJavascript(
+                "(function(){return document.documentElement.classList.contains('dark');})()",
+            ) { raw ->
+                val dark = raw == "true"
+                val controller = WindowInsetsControllerCompat(window, webView)
+                controller.isAppearanceLightStatusBars = !dark
+                controller.isAppearanceLightNavigationBars = !dark
+            }
+        }
     }
 
     private fun configureSwipeRefresh() {
@@ -233,6 +289,8 @@ class MainActivity : AppCompatActivity() {
                 webView.isVisible = true
                 updateBackNavigationState()
                 injectScrollTracker()
+                publishSafeArea()
+                syncSystemBarIcons()
                 PushRegistrar.syncIfLoggedIn(this@MainActivity)
             }
 

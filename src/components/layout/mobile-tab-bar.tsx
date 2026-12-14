@@ -27,7 +27,7 @@ export function MobileTabBar() {
     <nav
       aria-label="Основная навигация"
       className="fixed inset-x-0 bottom-0 z-50 border-t bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/90 md:hidden"
-      style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+      style={{ paddingBottom: "max(env(safe-area-inset-bottom, 0px), var(--android-safe-bottom, 0px))" }}
     >
       <div className="mx-auto grid h-14 max-w-lg" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map((item) => {

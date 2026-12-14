@@ -41,7 +41,7 @@ export const staffSidebarNavItems: StaffNavItem[] = [
 
 /** Высота нижнего bar на мобилке (h-14) + safe area — для sticky-элементов над bar. */
 export const MOBILE_TAB_BAR_OFFSET_CLASS =
-  "bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px))]";
+  "bottom-[calc(3.5rem+max(env(safe-area-inset-bottom,0px),var(--android-safe-bottom,0px)))]";
 
 export const MOBILE_TAB_BAR_PADDING_CLASS =
-  "pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))]";
+  "pb-[calc(3.5rem+max(env(safe-area-inset-bottom,0px),var(--android-safe-bottom,0px)))]";
