@@ -25,6 +25,7 @@ describe("calculator offer meta", () => {
     assert.equal(normalized.items[0]?.vehicleTitle, "Li L7");
     assert.equal(normalized.items[0]?.mileageKm, null);
     assert.equal(normalized.items[0]?.carYear, null);
+    assert.equal(normalized.items[0]?.calc, null);
     assert.deepEqual(normalized.items[0]?.equipment, []);
     assert.deepEqual(normalized.items[0]?.photos, ["photo-01.jpg"]);
     assert.equal(normalized.items[0]?.estimateFile, "estimate.jpg");
@@ -70,6 +71,48 @@ describe("calculator offer meta", () => {
     assert.deepEqual(normalized.items[1]?.equipment, []);
     assert.equal(normalized.items[0]?.carYear, 2024);
     assert.equal(normalized.items[1]?.carYear, null);
+    assert.equal(normalized.items[0]?.calc, null);
+    assert.equal(normalized.items[1]?.calc, null);
+  });
+
+  it("keeps the calculator input with the offer", () => {
+    const normalized = normalizeOfferMeta({
+      version: 2,
+      companyId: "c1",
+      companyName: "Ventendo",
+      createdByUserId: "u1",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      expiresAt: "2026-01-31T00:00:00.000Z",
+      selectionTitle: "Для Ивана",
+      items: [
+        {
+          vehicleTitle: "Li L9",
+          mileageKm: 49000,
+          carYear: 2024,
+          description: "",
+          equipment: [],
+          sourceUrl: null,
+          totalLabel: "3 200 000 ₽",
+          photos: ["i01-photo-01.jpg"],
+          estimateFile: "i01-estimate.jpg",
+          calc: {
+            importer: "personal",
+            age: "from3to5",
+            engine: "petrol",
+            powerHp: 249,
+            volumeCc: 1500,
+            price: 180000,
+            currency: "CNY",
+            rates: { USD: 90, EUR: 100, CNY: 12, KRW: 0.07 },
+            chinaExpensesCny: 12000,
+          },
+        },
+      ],
+    });
+
+    assert.equal(normalized.items[0]?.calc?.age, "from3to5");
+    assert.equal(normalized.items[0]?.calc?.price, 180000);
+    assert.equal(normalized.items[0]?.calc?.chinaExpensesCny, 12000);
   });
 
   it("rejects unknown meta", () => {

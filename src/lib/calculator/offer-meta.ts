@@ -1,5 +1,7 @@
+import { parseOfferCalcInput } from "@/lib/calculator/offer-calc";
 import type { OfferEquipmentItem } from "@/lib/calculator/offer-equipment";
 import { parseOfferCarYear, parseOfferMileageKm } from "@/lib/calculator/offer-share";
+import type { CustomsCalculatorInput } from "@/lib/customs-calculator";
 
 export const SAFE_OFFER_FILE =
   /^(?:i\d{2}-)?(?:photo-\d{2}|estimate)\.(jpe?g|png|webp|gif)$/;
@@ -14,6 +16,7 @@ export type OfferItemMeta = {
   totalLabel: string | null;
   photos: string[];
   estimateFile: string | null;
+  calc?: CustomsCalculatorInput | null;
 };
 
 export type OfferMetaV1 = {
@@ -90,6 +93,7 @@ function normalizeOfferItem(item: OfferItemMeta): OfferItemMeta {
     equipment,
     mileageKm: parseOfferMileageKm(item.mileageKm),
     carYear: parseOfferCarYear(item.carYear),
+    calc: parseOfferCalcInput(item.calc),
   };
 }
 
@@ -122,6 +126,7 @@ export function normalizeOfferMeta(parsed: unknown): OfferMetaV2 {
           totalLabel: v1.totalLabel,
           photos: v1.photos,
           estimateFile: v1.estimateFile,
+          calc: null,
         },
       ],
     };

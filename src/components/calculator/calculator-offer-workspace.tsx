@@ -31,6 +31,7 @@ import {
   resolvePublicOfferAbsoluteUrl,
 } from "@/lib/calculator/offer-share";
 import type { AdditionalOptionGroupDefinition } from "@/lib/additional-options";
+import { parseOfferCalcInput } from "@/lib/calculator/offer-calc";
 import { snapshotOfferEquipment } from "@/lib/calculator/offer-equipment";
 import { isPhoneFileShare, buildOfferShareText, shareOfferPackage } from "@/lib/calculator/share-export";
 import type { CustomsCalculatorInput } from "@/lib/customs-calculator";
@@ -155,6 +156,21 @@ function createVariant(overrides: Partial<OfferVariant> = {}): OfferVariant {
     estimateFile: null,
     totalLabel: null,
     ...overrides,
+  };
+}
+
+function toOfferFormItem(item: OfferVariant) {
+  return {
+    vehicleTitle: item.vehicleTitle,
+    mileageKm: item.mileageKm,
+    carYear: parseOfferCarYear(item.carYearDigits),
+    description: item.description,
+    equipmentKeys: item.equipmentKeys,
+    sourceUrl: item.sourceUrl,
+    totalLabel: item.totalLabel,
+    photos: item.photos.map((photo) => photo.file),
+    estimate: item.estimateFile,
+    calc: item.calcInput,
   };
 }
 
@@ -576,17 +592,7 @@ export function CalculatorOfferWorkspace() {
 
     const created = await api.calculatorOffers.create({
       selectionTitle,
-      items: items.map((item) => ({
-        vehicleTitle: item.vehicleTitle,
-        mileageKm: item.mileageKm,
-        carYear: parseOfferCarYear(item.carYearDigits),
-        description: item.description,
-        equipmentKeys: item.equipmentKeys,
-        sourceUrl: item.sourceUrl,
-        totalLabel: item.totalLabel,
-        photos: item.photos.map((photo) => photo.file),
-        estimate: item.estimateFile,
-      })),
+      items: items.map(toOfferFormItem),
     });
     const url = resolvePublicOfferAbsoluteUrl(created.token);
     const clipboard = buildSelectionLinkClipboard(url, {
@@ -628,17 +634,7 @@ export function CalculatorOfferWorkspace() {
 
     const updated = await api.calculatorOffers.update(token, {
       selectionTitle,
-      items: items.map((item) => ({
-        vehicleTitle: item.vehicleTitle,
-        mileageKm: item.mileageKm,
-        carYear: parseOfferCarYear(item.carYearDigits),
-        description: item.description,
-        equipmentKeys: item.equipmentKeys,
-        sourceUrl: item.sourceUrl,
-        totalLabel: item.totalLabel,
-        photos: item.photos.map((photo) => photo.file),
-        estimate: item.estimateFile,
-      })),
+      items: items.map(toOfferFormItem),
     });
     const url = resolvePublicOfferAbsoluteUrl(updated.token);
     const clipboard = buildSelectionLinkClipboard(url, {
@@ -795,6 +791,7 @@ export function CalculatorOfferWorkspace() {
             photos,
             estimateFile,
             totalLabel: item.totalLabel,
+            calcInput: parseOfferCalcInput(item.calc),
           });
         }),
       );
@@ -1148,7 +1145,7 @@ export function CalculatorOfferWorkspace() {
         key={`${active.id}-${active.calcEpoch}`}
         captureApiRef={captureApiRef}
         embedded
-        persistLocal={active.id === variants[0]?.id}
+        persistLocal={active.id === variants[0]?.id && !createdToken}
         initialInput={active.calcInput}
         embeddedActions={
           previousVariant ? (
@@ -1250,18 +1247,7 @@ export function CalculatorOfferWorkspace() {
             collectItems={async () => {
               const list = await snapshotActive();
               setVariants(list);
-              return collectFilledItems(list).map((item) => ({
-                vehicleTitle: item.vehicleTitle,
-                mileageKm: item.mileageKm,
-                carYear: parseOfferCarYear(item.carYearDigits),
-                description: item.description,
-                equipmentKeys: item.equipmentKeys,
-                sourceUrl: item.sourceUrl,
-                totalLabel: item.totalLabel,
-                photos: item.photos.map((photo) => photo.file),
-                estimate: item.estimateFile,
-                calc: item.calcInput,
-              }));
+              return collectFilledItems(list).map(toOfferFormItem);
             }}
           />
           <Button
