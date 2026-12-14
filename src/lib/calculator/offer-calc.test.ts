@@ -31,6 +31,7 @@ describe("parseOfferCalcInput", () => {
 
   it("rejects a missing age or broken JSON", () => {
     assert.equal(parseOfferCalcInput(null), null);
+    assert.equal(parseOfferCalcInput(""), null);
     assert.equal(parseOfferCalcInput("{"), null);
     assert.equal(parseOfferCalcInput({ ...sample, age: "yesterday" }), null);
     assert.equal(parseOfferCalcInput({ ...sample, rates: { USD: 90 } }), null);

@@ -1146,7 +1146,6 @@ export function CustomsCalculator({
   ]);
 
   const result = useMemo(() => {
-    if (!submitted) return null;
     const customsPriceNumber = Number(customsPrice.replace(",", "."));
     const input: CustomsCalculatorInput = {
       originCountry,
@@ -1188,6 +1187,7 @@ export function CustomsCalculator({
       })),
     };
     lastCalcInputRef.current = input;
+    if (!submitted) return null;
     return calculateCustoms(input);
   }, [
     submitted,
