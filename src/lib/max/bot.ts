@@ -203,12 +203,23 @@ export async function deleteMaxWebhook(token: string, companyId: string): Promis
 
 export async function connectCompanyMaxBot(params: {
   companyId: string;
-  token: string;
+  token?: string;
 }): Promise<
   | { ok: true; botUsername: string | null; botName: string | null; botId: string }
   | { ok: false; error: string }
 > {
-  const token = params.token.trim();
+  let token = params.token?.trim() || "";
+  if (!token) {
+    const existing = await prisma.company.findUnique({
+      where: { id: params.companyId },
+      select: { maxBotToken: true },
+    });
+    token = existing?.maxBotToken?.trim() || "";
+  }
+  if (!token) {
+    return { ok: false, error: "Вставьте токен бота из @MasterBot." };
+  }
+
   const identity = await fetchMaxBotIdentity(token);
   if (!identity.ok) {
     return { ok: false, error: identity.error };

@@ -1197,7 +1197,7 @@ export const api = {
 
   max: {
     getBotSettings: () => request<CompanyMaxBotSettings>("/api/max/bot-settings"),
-    connectBot: (data: { token: string }) =>
+    connectBot: (data: { token?: string }) =>
       request<CompanyMaxBotSettings>("/api/max/bot-settings", {
         method: "PUT",
         body: JSON.stringify(data),
