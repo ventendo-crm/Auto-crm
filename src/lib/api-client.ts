@@ -119,6 +119,11 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ email, password, ...(companySlug ? { companySlug } : {}) }),
       }),
+    cabinetLogin: (token: string) =>
+      request<{ user: User }>("/api/auth/cabinet-login", {
+        method: "POST",
+        body: JSON.stringify({ token }),
+      }),
     logout: () => request<{ message: string }>("/api/auth/logout", { method: "POST" }),
     me: () => request<User>("/api/auth/me"),
     listProfiles: () => request<AuthProfile[]>("/api/auth/profiles"),
@@ -330,10 +335,7 @@ export const api = {
         throw new Error(json.error ?? "Delete failed");
       }
     },
-    createClientAccount: (
-      dealId: string,
-      data: { name: string; email: string; password: string },
-    ) =>
+    createClientAccount: (dealId: string) =>
       request<{
         clientUser: User;
         telegramInvite: {
@@ -350,10 +352,22 @@ export const api = {
           maxUserId: string | null;
           expiresAt: string;
         } | null;
+        cabinetLogin: {
+          loginUrl: string;
+          expiresAt: string;
+        };
       }>(`/api/deals/${dealId}/client-account`, {
         method: "POST",
-        body: JSON.stringify(data),
       }),
+    getCabinetLogin: (dealId: string) =>
+      request<{ loginUrl: string; expiresAt: string }>(
+        `/api/deals/${dealId}/client-account/login-link`,
+      ),
+    refreshCabinetLogin: (dealId: string) =>
+      request<{ loginUrl: string; expiresAt: string }>(
+        `/api/deals/${dealId}/client-account/login-link`,
+        { method: "POST" },
+      ),
     getTelegramInvite: (dealId: string) =>
       request<{
         inviteUrl: string;

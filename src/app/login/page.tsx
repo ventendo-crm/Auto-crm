@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { LoginForm } from "@/components/auth/login-form";
 import { useAuth } from "@/hooks/use-auth";
 import { staffHomePath } from "@/lib/mobile-offline";
 import { getClientRoleName, getDefaultRouteForRole, ROLES } from "@/lib/permissions";
 
-export default function LoginPage() {
+function LoginRedirect() {
   const { user, loading } = useAuth();
   const router = useRouter();
 
@@ -24,5 +24,13 @@ export default function LoginPage() {
 
   if (loading || user) return null;
 
-  return <LoginForm />;
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+export default function LoginPage() {
+  return <LoginRedirect />;
 }

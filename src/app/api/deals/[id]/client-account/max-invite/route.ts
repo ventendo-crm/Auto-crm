@@ -18,7 +18,7 @@ export const GET = withAuth(async (_request, { user, params }) => {
   } catch (err) {
     if (err instanceof Error) {
       if (err.message === "CLIENT_NOT_LINKED") {
-        return error("Сначала создайте личный кабинет клиента", 404);
+        return error("Сначала пригласите клиента", 404);
       }
       if (err.message === "MAX_BOT_NOT_CONNECTED") {
         return error(
@@ -45,7 +45,7 @@ export const POST = withAuth(async (_request, { user, params }) => {
   } catch (err) {
     if (err instanceof Error) {
       if (err.message === "CLIENT_NOT_LINKED") {
-        return error("Сначала создайте личный кабинет клиента", 404);
+        return error("Сначала пригласите клиента", 404);
       }
       if (err.message === "MAX_BOT_NOT_CONNECTED") {
         return error(

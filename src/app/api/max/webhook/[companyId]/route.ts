@@ -8,6 +8,7 @@ import {
   updateUserId,
   type MaxUpdate,
 } from "@/lib/max/webhook-update";
+import { formatClientBoundMessage } from "@/lib/client-invite";
 import { linkClientByInviteToken } from "@/lib/services/client-account";
 
 export async function POST(
@@ -87,9 +88,12 @@ async function handleUpdate(
         result.already ? "already" : "new",
       );
       await send(
-        result.already
-          ? `Аккаунт ${result.name} уже привязан к этому MAX.\nУведомления по вашей сделке включены.`
-          : `Аккаунт ${result.name} привязан.\nУведомления по вашей сделке включены.`,
+        formatClientBoundMessage({
+          name: result.name,
+          already: result.already,
+          cabinetUrl: result.cabinetUrl,
+          messengerLabel: "MAX",
+        }),
       );
       return;
     }

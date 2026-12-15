@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { AppIconMark } from "@/components/brand/app-icon-mark";
 import { toast } from "sonner";
@@ -10,12 +11,40 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
+import { api } from "@/lib/api-client";
+import { getClientRoleName, getDefaultRouteForRole } from "@/lib/permissions";
 
 export function LoginForm() {
-  const { login } = useAuth();
+  const { login, refresh } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const cabinetToken = searchParams.get("cabinet")?.trim() ?? "";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(cabinetToken));
+  const [cabinetError, setCabinetError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!cabinetToken) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const result = await api.auth.cabinetLogin(cabinetToken);
+        if (cancelled) return;
+        await refresh();
+        const role = getClientRoleName(result.user);
+        router.replace(role ? getDefaultRouteForRole(role) : "/my-deal");
+        router.refresh();
+      } catch (err) {
+        if (cancelled) return;
+        setCabinetError(err instanceof Error ? err.message : "Не удалось войти по ссылке");
+        setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [cabinetToken, refresh, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,6 +72,16 @@ export function LoginForm() {
           </div>
         </CardHeader>
         <CardContent>
+          {cabinetToken && !cabinetError ? (
+            <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Входим в личный кабинет…
+            </div>
+          ) : null}
+          {cabinetError ? (
+            <p className="mb-4 text-sm text-destructive">{cabinetError}</p>
+          ) : null}
+          {(!cabinetToken || cabinetError) && (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Логин</Label>
@@ -89,6 +128,7 @@ export function LoginForm() {
               </Link>
             </p>
           </form>
+          )}
         </CardContent>
       </Card>
     </div>

@@ -3,6 +3,7 @@ export const PUBLIC_API_PATHS = [
   "/api/auth/login",
   "/api/auth/logout",
   "/api/auth/password-reset",
+  "/api/auth/cabinet-login",
   "/api/telegram/webhook",
   "/api/max/webhook",
   "/api/google-calendar/callback",
