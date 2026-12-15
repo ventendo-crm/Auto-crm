@@ -22,9 +22,10 @@ import { useCompanyWorkspace } from "@/hooks/use-company-workspace";
 interface ClientPageTabsNavProps {
   deal: ClientPortalDeal;
   activeTab: string;
+  className?: string;
 }
 
-export function ClientPageTabsNav({ deal, activeTab }: ClientPageTabsNavProps) {
+export function ClientPageTabsNav({ deal, activeTab, className }: ClientPageTabsNavProps) {
   const { user } = useAuth();
   const { settings } = useCompanyWorkspace();
   const unreadComments = useDealCommentsUnread(
@@ -101,5 +102,5 @@ export function ClientPageTabsNav({ deal, activeTab }: ClientPageTabsNavProps) {
     return result;
   }, [deal, unreadComments, settings.dealTabs, settings.modules.calculator]);
 
-  return <GroupedTabsNav groups={groups} />;
+  return <GroupedTabsNav groups={groups} className={className} />;
 }

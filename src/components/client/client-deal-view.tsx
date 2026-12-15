@@ -96,7 +96,7 @@ export function ClientDealView() {
 
   if (loading) {
     return (
-      <div className="page-content">
+      <div className="page-content min-h-0">
         <Skeleton className="h-40 w-full rounded-xl" />
         <Skeleton className="h-24 w-full rounded-xl" />
         <Skeleton className="h-64 w-full rounded-xl" />
@@ -130,7 +130,21 @@ export function ClientDealView() {
   const customValues = parseCustomFieldValues(deal.customFields);
 
   return (
-    <div className="page-content">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <Tabs
+      value={activeTab}
+      onValueChange={setActiveTab}
+      className="flex min-h-0 flex-1 flex-col overflow-hidden"
+    >
+      <div className="relative z-20 shrink-0 border-b bg-card px-3 py-2 sm:px-6">
+        <ClientPageTabsNav
+          deal={deal}
+          activeTab={activeTab}
+          className="static top-auto z-auto mx-0 border-0 bg-transparent px-0 pb-0 pt-0 shadow-none backdrop-blur-none"
+        />
+      </div>
+
+      <div className="page-content min-h-0">
       <section className="overflow-hidden rounded-xl border-0 bg-card shadow-card">
         <div className="border-b border-border/60 bg-gradient-to-br from-brand-muted/80 via-card to-card px-4 py-6 sm:px-6 sm:py-8">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -223,10 +237,7 @@ export function ClientDealView() {
 
       <ClientDealProgress currentStage={deal.currentStage} />
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <ClientPageTabsNav deal={deal} activeTab={activeTab} />
-
-        <div id="tab-panel-content" className="scroll-mt-40 md:scroll-mt-12" aria-hidden />
+        <div id="tab-panel-content" className="scroll-mt-2" aria-hidden />
 
         <TabsContent value="documents" className="space-y-4">
           <DealDocuments
@@ -385,6 +396,7 @@ export function ClientDealView() {
           <DealLogistics dealId={deal.id} shipment={deal.shipment} />
         </TabsContent>
         )}
+      </div>
       </Tabs>
 
       <MediaPreviewDialog
