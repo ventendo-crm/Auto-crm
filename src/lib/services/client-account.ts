@@ -281,11 +281,23 @@ export async function getClientMaxInvite(params: {
 }
 
 export type ClientInviteLinkResult =
-  | { ok: true; name: string; already: boolean; cabinetUrl: string }
+  | { ok: true; name: string; already: boolean; cabinetUrl: string | null }
   | { ok: false; reason: "empty" | "invalid" | "expired" };
 
-async function cabinetUrlForUser(userId: string): Promise<string> {
-  const issued = await ensureInviteToken(userId);
+const inviteUserSelect = {
+  id: true,
+  name: true,
+  telegramChatId: true,
+  maxUserId: true,
+  telegramLinkTokenExpiresAt: true,
+  role: { select: { name: true } },
+} as const;
+
+async function cabinetUrlForClient(user: { id: string; role: { name: string } }): Promise<string | null> {
+  if (user.role.name !== "CLIENT") {
+    return null;
+  }
+  const issued = await ensureInviteToken(user.id);
   return buildCabinetLoginUrl(issued.token);
 }
 
@@ -305,13 +317,7 @@ export async function linkClientByInviteToken(params: {
       companyId: params.companyId,
       telegramLinkToken: linkToken,
     },
-    select: {
-      id: true,
-      name: true,
-      telegramChatId: true,
-      maxUserId: true,
-      telegramLinkTokenExpiresAt: true,
-    },
+    select: inviteUserSelect,
   });
 
   if (!user) {
@@ -320,14 +326,14 @@ export async function linkClientByInviteToken(params: {
         params.messenger === "telegram"
           ? { companyId: params.companyId, telegramChatId: params.messengerUserId }
           : { companyId: params.companyId, maxUserId: params.messengerUserId },
-      select: { id: true, name: true },
+      select: inviteUserSelect,
     });
     if (alreadyLinked) {
       return {
         ok: true,
         name: alreadyLinked.name,
         already: true,
-        cabinetUrl: await cabinetUrlForUser(alreadyLinked.id),
+        cabinetUrl: await cabinetUrlForClient(alreadyLinked),
       };
     }
     return { ok: false, reason: "invalid" };
@@ -349,7 +355,80 @@ export async function linkClientByInviteToken(params: {
     ok: true,
     name: user.name,
     already: false,
-    cabinetUrl: await cabinetUrlForUser(user.id),
+    cabinetUrl: await cabinetUrlForClient(user),
+  };
+}
+
+export async function getStaffMessengerInvite(params: {
+  userId: string;
+  companyId: string;
+  refresh?: boolean;
+}): Promise<{
+  telegramInvite: {
+    inviteUrl: string;
+    botUsername: string;
+    linked: boolean;
+    telegramChatId: string | null;
+    expiresAt: string;
+  } | null;
+  maxInvite: {
+    inviteUrl: string;
+    botUsername: string;
+    linked: boolean;
+    maxUserId: string | null;
+    expiresAt: string;
+  } | null;
+}> {
+  const user = await prisma.user.findFirst({
+    where: { id: params.userId, companyId: params.companyId },
+    select: {
+      telegramChatId: true,
+      maxUserId: true,
+      role: { select: { name: true } },
+    },
+  });
+
+  if (!user) {
+    throw new Error("NOT_FOUND");
+  }
+  if (user.role.name === "CLIENT") {
+    throw new Error("FORBIDDEN");
+  }
+
+  const company = await prisma.company.findUnique({
+    where: { id: params.companyId },
+    select: {
+      telegramBotUsername: true,
+      maxBotUsername: true,
+    },
+  });
+
+  const issued = params.refresh
+    ? await issueTelegramLinkToken(params.userId)
+    : await ensureInviteToken(params.userId);
+
+  const telegramUsername = company?.telegramBotUsername?.trim() || "";
+  const maxUsername = company?.maxBotUsername?.trim() || "";
+
+  return {
+    telegramInvite: telegramUsername
+      ? {
+          inviteUrl: buildTelegramInviteUrl(telegramUsername, issued.token),
+          botUsername: telegramUsername,
+          linked: Boolean(user.telegramChatId?.trim()),
+          telegramChatId: user.telegramChatId?.trim() || null,
+          expiresAt: issued.expiresAt.toISOString(),
+        }
+      : null,
+    maxInvite: maxUsername
+      ? {
+          inviteUrl: buildMaxInviteUrl(maxUsername, issued.token),
+          botUsername: maxUsername,
+          linked: Boolean(user.maxUserId?.trim()),
+          maxUserId: user.maxUserId?.trim() || null,
+          expiresAt: issued.expiresAt.toISOString(),
+        }
+      : null,
   };
 }
 

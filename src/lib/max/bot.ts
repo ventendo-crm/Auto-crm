@@ -153,8 +153,8 @@ export function formatMaxWelcomeMessage(userId: string, botName?: string | null)
     "",
     `Ваш ID в MAX: ${userId}`,
     "",
-    "Скопируйте ID и добавьте в CRM: Настройки → Профиль → Уведомления в MAX.",
-    "Или отправьте: /link ваш@email.com",
+    "Удобнее: откройте ссылку из Настройки → Профиль.",
+    "Или скопируйте ID и добавьте в CRM, либо отправьте: /link ваш@email.com",
     "",
     "После привязки вы будете получать уведомления о сделках.",
   ].join("\n");

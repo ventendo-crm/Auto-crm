@@ -4,7 +4,7 @@ import {
   formatWelcomeMessage,
   sendTelegramMessageWithToken,
 } from "@/lib/telegram/bot";
-import { formatClientBoundMessage } from "@/lib/client-invite";
+import { formatBoundMessengerMessage } from "@/lib/client-invite";
 import { linkClientByInviteToken } from "@/lib/services/client-account";
 
 interface TelegramUpdate {
@@ -80,10 +80,10 @@ export async function POST(
       if (!result.ok) {
         await send(
           result.reason === "expired"
-            ? "Срок действия ссылки истёк. Попросите менеджера прислать новую."
+            ? "Срок действия ссылки истёк. Скопируйте новую в Настройки → Профиль или попросите менеджера."
             : result.reason === "empty"
-              ? "Ссылка приглашения неполная. Попросите менеджера прислать новую."
-              : "Ссылка приглашения недействительна. Попросите менеджера прислать новую.",
+              ? "Ссылка приглашения неполная. Скопируйте её ещё раз."
+              : "Ссылка приглашения недействительна. Скопируйте новую в Настройки → Профиль или попросите менеджера.",
         );
         return NextResponse.json({ ok: true });
       }
@@ -99,7 +99,7 @@ export async function POST(
       );
 
       await send(
-        formatClientBoundMessage({
+        formatBoundMessengerMessage({
           name: result.name,
           already: result.already,
           cabinetUrl: result.cabinetUrl,

@@ -33,6 +33,20 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
+function boundAccountLine(params: {
+  name: string;
+  already: boolean;
+  messengerLabel: "MAX" | "Telegram";
+  html?: boolean;
+}): string {
+  const name = params.html ? escapeHtml(params.name) : params.name;
+  const who = params.html ? `<b>${name}</b>` : name;
+  const prefix = params.html ? "✅ " : "";
+  return params.already
+    ? `${prefix}Аккаунт ${who} уже привязан к этому ${params.messengerLabel}.`
+    : `${prefix}Аккаунт ${who} привязан.`;
+}
+
 export function formatClientBoundMessage(params: {
   name: string;
   already: boolean;
@@ -40,17 +54,42 @@ export function formatClientBoundMessage(params: {
   messengerLabel: "MAX" | "Telegram";
   html?: boolean;
 }): string {
-  const name = params.html ? escapeHtml(params.name) : params.name;
-  const who = params.html ? `<b>${name}</b>` : name;
-  const prefix = params.html ? "✅ " : "";
-  const bound = params.already
-    ? `${prefix}Аккаунт ${who} уже привязан к этому ${params.messengerLabel}.`
-    : `${prefix}Аккаунт ${who} привязан.`;
   return [
-    bound,
+    boundAccountLine(params),
     "Уведомления по вашей сделке включены.",
     "",
     "Личный кабинет:",
     params.cabinetUrl,
   ].join("\n");
+}
+
+export function formatStaffBoundMessage(params: {
+  name: string;
+  already: boolean;
+  messengerLabel: "MAX" | "Telegram";
+  html?: boolean;
+}): string {
+  return [
+    boundAccountLine(params),
+    `Уведомления CRM в ${params.messengerLabel} включены.`,
+  ].join("\n");
+}
+
+export function formatBoundMessengerMessage(params: {
+  name: string;
+  already: boolean;
+  messengerLabel: "MAX" | "Telegram";
+  cabinetUrl?: string | null;
+  html?: boolean;
+}): string {
+  if (params.cabinetUrl) {
+    return formatClientBoundMessage({
+      name: params.name,
+      already: params.already,
+      cabinetUrl: params.cabinetUrl,
+      messengerLabel: params.messengerLabel,
+      html: params.html,
+    });
+  }
+  return formatStaffBoundMessage(params);
 }
