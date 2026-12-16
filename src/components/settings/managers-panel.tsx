@@ -3,6 +3,7 @@
 import { Loader2, Plus, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { CopyStaffMessengerInvite } from "@/components/settings/copy-staff-messenger-invite";
 import { DeleteUserDialog } from "@/components/settings/delete-user-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -89,7 +90,9 @@ export function ManagersPanel({
         <div>
           <CardTitle className="text-base">Менеджеры</CardTitle>
           <CardDescription className="mt-1">
-            Добавляйте менеджеров — вы будете видеть сделки друг друга, но не чужих менеджеров
+            Добавляйте менеджеров — вы будете видеть сделки друг друга, но не чужих менеджеров.
+            Кнопки MAX и Telegram копируют ссылку для этого человека: отправьте её ему, он нажмёт
+            Start.
           </CardDescription>
         </div>
 
@@ -192,6 +195,7 @@ export function ManagersPanel({
                 </div>
 
                 <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
+                  <CopyStaffMessengerInvite userId={manager.id} userName={manager.name} />
                   <div className="text-sm text-muted-foreground sm:text-right">
                     <p className="font-medium text-foreground">
                       {manager._count?.deals ?? 0}

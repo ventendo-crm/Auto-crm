@@ -1302,6 +1302,23 @@ export const api = {
         throw new Error(json.error ?? "Delete failed");
       }
     },
+    messengerInvite: (id: string) =>
+      request<{
+        telegramInvite: {
+          inviteUrl: string;
+          botUsername: string;
+          linked: boolean;
+          telegramChatId: string | null;
+          expiresAt: string;
+        } | null;
+        maxInvite: {
+          inviteUrl: string;
+          botUsername: string;
+          linked: boolean;
+          maxUserId: string | null;
+          expiresAt: string;
+        } | null;
+      }>(`/api/users/${id}/messenger-invite`),
   },
 
   roles: {

@@ -97,6 +97,7 @@ export const userListSelect = {
   name: true,
   email: true,
   telegramChatId: true,
+  maxUserId: true,
   createdAt: true,
   role: { select: { id: true, name: true } },
   clientDeal: { select: { id: true, clientName: true } },
