@@ -85,6 +85,49 @@ function phoneTabColumnStyle(index: number, count: number, columns: number) {
   return { gridColumn: span };
 }
 
+function evenWrapColumns(count: number): number {
+  if (count <= 4) return Math.max(1, count);
+  if (count <= 6) return 3;
+  return 4;
+}
+
+function evenCellStyle(index: number, count: number, columns: number): { gridColumn: string } {
+  const span = 2;
+  const tracks = columns * span;
+  const rowStart = Math.floor(index / columns) * columns;
+  const rowCount = Math.min(columns, count - rowStart);
+  const offset = Math.floor((tracks - rowCount * span) / 2);
+  if (offset > 0 && index === rowStart) {
+    return { gridColumn: `${offset + 1} / span ${span}` };
+  }
+  return { gridColumn: `span ${span}` };
+}
+
+function renderEvenTabTrigger(item: GroupedTabItem, columnStyle: { gridColumn: string }) {
+  const Icon = item.icon;
+
+  return (
+    <TabsTrigger
+      key={item.value}
+      value={item.value}
+      title={item.label}
+      style={columnStyle}
+      className={cn(
+        "relative box-border flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl border border-border/50 bg-card px-1 py-1",
+        "whitespace-normal text-center shadow-none transition-colors",
+        "hover:border-brand/20 hover:bg-muted/40",
+        "focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0",
+        "data-[state=active]:border-brand/40 data-[state=active]:bg-brand-muted/75 data-[state=active]:text-foreground",
+      )}
+    >
+      <Icon className="h-4 w-4 shrink-0" />
+      <span className="line-clamp-2 max-w-full hyphens-auto text-center text-[10px] font-medium leading-tight">
+        {phoneLabel(item.label)}
+      </span>
+    </TabsTrigger>
+  );
+}
+
 function renderPhoneTabTrigger(
   item: GroupedTabItem,
   columnStyle?: { gridColumn: string },
@@ -131,8 +174,9 @@ export function GroupedTabsNav({ groups, className, wrap = false }: GroupedTabsN
   const shortScreen = useIsShortScreen();
   const phoneRows = isMobile && !wrap && !shortScreen;
   const phoneStrip = isMobile && !wrap && shortScreen;
-  const wrapStrip = isMobile && wrap;
+  const evenGrid = isMobile && wrap;
   const items = groups.flatMap((group) => group.items);
+  const evenColumns = evenWrapColumns(items.length);
   const phoneColumns = items.length <= 2 ? Math.max(1, items.length) : Math.ceil(items.length / 2);
 
   return (
@@ -145,18 +189,28 @@ export function GroupedTabsNav({ groups, className, wrap = false }: GroupedTabsN
       <TabsList
           className={cn(
             "h-auto w-full justify-start gap-1.5 rounded-none border-0 bg-transparent p-0 pb-1 shadow-none",
-            phoneRows ? "grid items-stretch overflow-x-visible" : phoneStrip || wrapStrip
+            phoneRows || evenGrid ? "grid w-full items-stretch overflow-x-visible" : phoneStrip
                 ? "flex w-full flex-nowrap gap-1.5 overflow-x-auto scrollbar-thin"
                 : wrap
                 ? "inline-flex flex-wrap overflow-x-visible"
                 : "inline-flex flex-nowrap overflow-x-auto scrollbar-thin md:flex-wrap md:overflow-x-visible",
           )}
-          style={phoneRows ? { gridTemplateColumns: `repeat(${phoneColumns * 2}, minmax(0, 1fr))` } : undefined}
+          style={
+            phoneRows
+              ? { gridTemplateColumns: `repeat(${phoneColumns * 2}, minmax(0, 1fr))` }
+              : evenGrid
+                ? { gridTemplateColumns: `repeat(${evenColumns * 2}, minmax(0, 1fr))` }
+                : undefined
+          }
         >
           {phoneRows
             ? items.map((item, index) =>
                 renderPhoneTabTrigger(item, phoneTabColumnStyle(index, items.length, phoneColumns)),
               )
+            : evenGrid
+              ? items.map((item, index) =>
+                  renderEvenTabTrigger(item, evenCellStyle(index, items.length, evenColumns)),
+                )
             : phoneStrip
               ? items.map((item) => renderPhoneTabTrigger(item, undefined, true))
             : groups.map((group, groupIndex) => (
