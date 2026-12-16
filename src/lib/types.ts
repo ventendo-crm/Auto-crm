@@ -350,12 +350,20 @@ export interface TodayCommentItem {
   vin: string;
 }
 
+export interface TodayCustomsItem {
+  dealId: string;
+  clientName: string;
+  carLabel: string;
+  date: string;
+}
+
 export interface TodayBoard {
   generatedAt: string;
   reminders: ReminderItem[];
   staleDeals: TodayDealItem[];
   comments: TodayCommentItem[];
   arrivals: TodayDealItem[];
+  customs?: TodayCustomsItem[];
 }
 
 export interface DealFinancialSummary {

@@ -35,7 +35,7 @@ async function dealAccessWhere(user: AuthUser): Promise<Prisma.DealWhereInput> {
   throw new Error("FORBIDDEN");
 }
 
-export async function getTodayBoard(user: AuthUser) {
+export async function getTodayBoard(user: AuthUser, horizonDays = 0) {
   if (user.role === ROLES.CLIENT || user.role === ROLES.VIEWER) {
     throw new Error("FORBIDDEN");
   }
@@ -46,8 +46,13 @@ export async function getTodayBoard(user: AuthUser) {
   const commentsSince = new Date(now.getTime() - COMMENT_HOURS * 60 * 60 * 1000);
   const openStage = { currentStage: { not: DealStageType.DELIVERY } };
 
-  const [reminders, staleDeals, comments, arrivals] = await Promise.all([
-    listTodayReminders(user),
+  const customsUntil = endOfDay(now);
+  if (horizonDays > 0) {
+    customsUntil.setDate(customsUntil.getDate() + horizonDays);
+  }
+
+  const [reminders, staleDeals, comments, arrivals, customsDeals] = await Promise.all([
+    listTodayReminders(user, horizonDays),
     prisma.deal.findMany({
       where: {
         AND: [access, openStage, { stageEnteredAt: { lt: staleBefore } }],
@@ -79,11 +84,35 @@ export async function getTodayBoard(user: AuthUser) {
       orderBy: { expectedArrival: "asc" },
       select: dealSelect,
     }),
+    horizonDays > 0
+      ? prisma.deal.findMany({
+          where: {
+            AND: [
+              access,
+              {
+                shipment: {
+                  customsCompleted: { gte: startOfDay(now), lte: customsUntil },
+                },
+              },
+            ],
+          },
+          orderBy: { shipment: { customsCompleted: "asc" } },
+          take: 40,
+          select: {
+            id: true,
+            clientName: true,
+            carBrand: true,
+            carModel: true,
+            vin: true,
+            shipment: { select: { customsCompleted: true } },
+          },
+        })
+      : Promise.resolve([]),
   ]);
 
   return {
     generatedAt: now.toISOString(),
-    reminders: reminders.slice(0, LIST_LIMIT),
+    reminders: reminders.slice(0, horizonDays > 0 ? 40 : LIST_LIMIT),
     staleDeals,
     comments: comments.map((comment) => ({
       id: comment.id,
@@ -95,5 +124,24 @@ export async function getTodayBoard(user: AuthUser) {
       vin: comment.deal.vin,
     })),
     arrivals,
+    customs: customsDeals.flatMap((deal) => {
+      const date = deal.shipment?.customsCompleted;
+      if (!date) return [];
+      const carLabel = [deal.carBrand, deal.carModel].filter(Boolean).join(" ").trim();
+      return [
+        {
+          dealId: deal.id,
+          clientName: deal.clientName,
+          carLabel: carLabel || deal.vin,
+          date: date.toISOString(),
+        },
+      ];
+    }),
   };
+}
+
+function endOfDay(date: Date): Date {
+  const copy = new Date(date);
+  copy.setHours(23, 59, 59, 999);
+  return copy;
 }
