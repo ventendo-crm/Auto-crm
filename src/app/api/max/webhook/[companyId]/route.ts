@@ -1,57 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { formatMaxWelcomeMessage, sendMaxMessageWithToken } from "@/lib/max/bot";
+import {
+  collectUpdates,
+  startFromUpdate,
+  updateText,
+  updateUserId,
+  type MaxUpdate,
+} from "@/lib/max/webhook-update";
 import { linkClientByInviteToken } from "@/lib/services/client-account";
-
-interface MaxUser {
-  user_id?: number;
-  first_name?: string;
-  name?: string;
-  username?: string;
-}
-
-interface MaxUpdate {
-  update_type?: string;
-  chat_id?: number;
-  user?: MaxUser;
-  payload?: string;
-  message?: {
-    sender?: MaxUser;
-    body?: { text?: string };
-    text?: string;
-  };
-}
-
-function parseStartCommand(text: string): { isStart: boolean; payload: string } {
-  const match = text.match(/^\/start(?:@[A-Za-z0-9_]+)?(?:\s+([\s\S]+))?$/i);
-  if (!match) {
-    return { isStart: false, payload: "" };
-  }
-  return { isStart: true, payload: (match[1] ?? "").trim() };
-}
-
-function collectUpdates(payload: unknown): MaxUpdate[] {
-  if (Array.isArray(payload)) {
-    return payload as MaxUpdate[];
-  }
-  if (payload && typeof payload === "object") {
-    const record = payload as { updates?: unknown; update?: unknown };
-    if (Array.isArray(record.updates)) {
-      return record.updates as MaxUpdate[];
-    }
-    return [payload as MaxUpdate];
-  }
-  return [];
-}
-
-function updateUserId(update: MaxUpdate): string | null {
-  const id = update.user?.user_id ?? update.message?.sender?.user_id;
-  return id != null ? String(id) : null;
-}
-
-function updateText(update: MaxUpdate): string {
-  return (update.message?.body?.text ?? update.message?.text ?? "").trim();
-}
 
 export async function POST(
   request: NextRequest,
@@ -100,11 +57,7 @@ async function handleUpdate(
   if (!userId) return;
 
   const send = (body: string) => sendMaxMessageWithToken(token, userId, body);
-  const type = update.update_type ?? "";
-  const text = updateText(update);
-  const startPayload =
-    type === "bot_started" ? (update.payload ?? "").trim() : parseStartCommand(text).payload;
-  const isStart = type === "bot_started" || parseStartCommand(text).isStart;
+  const { isStart, payload: startPayload } = startFromUpdate(update);
 
   if (isStart) {
     if (startPayload.startsWith("link_")) {
@@ -124,6 +77,15 @@ async function handleUpdate(
         );
         return;
       }
+      console.info(
+        "[max-webhook] linked user",
+        result.name,
+        "userId=",
+        userId,
+        "companyId=",
+        company.id,
+        result.already ? "already" : "new",
+      );
       await send(
         result.already
           ? `Аккаунт ${result.name} уже привязан к этому MAX.\nУведомления по вашей сделке включены.`
@@ -135,6 +97,7 @@ async function handleUpdate(
     return;
   }
 
+  const text = updateText(update);
   if (!text) return;
 
   if (text === "/help" || text.startsWith("/help@")) {

@@ -1,15 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
+import { isPublicApiPath } from "@/lib/auth/public-api-paths";
 import { isRoleName, RoleName, ROLES } from "@/lib/permissions";
 
-const PUBLIC_API_PATHS = [
-  "/api/auth/login",
-  "/api/auth/logout",
-  "/api/auth/password-reset",
-  "/api/telegram/webhook",
-  "/api/google-calendar/callback",
-  "/api/public",
-];
 const PUBLIC_PAGE_PATHS = ["/login", "/forgot-password", "/reset-password", "/landing", "/s", "/o", "/c"];
 
 const STAFF_PAGE_PREFIXES = ["/dashboard", "/kanban", "/deals", "/calculator", "/catalog"];
@@ -59,7 +52,7 @@ export async function middleware(request: NextRequest) {
   const { authenticated, role } = await getSession(request);
 
   if (pathname.startsWith("/api/")) {
-    if (matchesPrefix(pathname, PUBLIC_API_PATHS)) {
+    if (isPublicApiPath(pathname)) {
       return NextResponse.next();
     }
     if (!authenticated) {
