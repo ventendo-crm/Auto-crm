@@ -97,18 +97,21 @@ export async function listDealReminders(user: AuthUser, dealId: string) {
   });
 }
 
-export async function listTodayReminders(user: AuthUser) {
+export async function listTodayReminders(user: AuthUser, horizonDays = 0) {
   if (user.role === ROLES.CLIENT || user.role === ROLES.VIEWER) {
     throw new Error("FORBIDDEN");
   }
 
   const now = new Date();
-  const endToday = endOfDay(now);
+  const until = endOfDay(now);
+  if (horizonDays > 0) {
+    until.setDate(until.getDate() + horizonDays);
+  }
 
   return prisma.reminder.findMany({
     where: {
       completed: false,
-      dueDate: { lte: endToday },
+      dueDate: { lte: until },
       deal: await dealAccessWhere(user),
     },
     orderBy: { dueDate: "asc" },

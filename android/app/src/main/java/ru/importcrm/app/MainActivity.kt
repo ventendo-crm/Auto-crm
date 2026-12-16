@@ -53,6 +53,7 @@ class MainActivity : AppCompatActivity() {
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var cameraOutputUri: Uri? = null
+    private var awaitingCameraPermission = false
 
     private val backPressedCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
@@ -70,6 +71,14 @@ class MainActivity : AppCompatActivity() {
             if (granted) {
                 registerFcmToken()
             }
+        }
+
+    private val cameraPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!awaitingCameraPermission) return@registerForActivityResult
+            awaitingCameraPermission = false
+            if (granted && openCamera()) return@registerForActivityResult
+            openImagePicker()
         }
 
     private val cameraLauncher =
@@ -347,6 +356,7 @@ class MainActivity : AppCompatActivity() {
 
                 val intent = fileChooserParams.createIntent()
                 val acceptTypes = fileChooserParams.acceptTypes
+                    ?.flatMap { it.split(",") }
                     ?.map { it.trim().lowercase() }
                     ?.filter { it.isNotEmpty() }
                     .orEmpty()
@@ -355,54 +365,116 @@ class MainActivity : AppCompatActivity() {
                     type.startsWith("video/") || type == "video/*" || type.contains("video")
                 }
                 val wantsImage = acceptTypes.any { type ->
-                    type.startsWith("image/") || type == "image/*" || type.contains("image")
+                    type.startsWith("image/") || type == "image/*" || type == ".jpg" || type == ".jpeg" || type == ".png" || type == ".webp" || type == ".gif"
                 }
 
-                if (fileChooserParams.isCaptureEnabled && wantsImage && !wantsVideo && launchCameraCapture()) {
+                val capturePhoto = fileChooserParams.isCaptureEnabled && wantsImage && !wantsVideo
+                if (capturePhoto) {
+                    val granted = ContextCompat.checkSelfPermission(
+                        this@MainActivity,
+                        Manifest.permission.CAMERA,
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (granted) {
+                        if (!openCamera()) openImagePicker()
+                    } else {
+                        awaitingCameraPermission = true
+                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    }
                     return true
                 }
 
-                if (wantsVideo || wantsImage) {
+                val mimeTypes = mimeTypesForChooser(acceptTypes)
+                if (mimeTypes.size == 1) {
+                    intent.type = mimeTypes[0]
+                    intent.removeExtra(Intent.EXTRA_MIME_TYPES)
+                } else if (mimeTypes.size > 1) {
                     intent.type = "*/*"
-                    val mimeTypes = mutableListOf<String>()
-                    if (wantsImage) mimeTypes.add("image/*")
-                    if (wantsVideo) mimeTypes.add("video/*")
-                    intent.putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes.toTypedArray())
+                    intent.putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
                 }
 
                 if (fileChooserParams.mode == FileChooserParams.MODE_OPEN_MULTIPLE) {
                     intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                 }
 
-                fileChooserLauncher.launch(Intent.createChooser(intent, getString(R.string.choose_file)))
+                launchChooser(intent)
                 return true
             }
         }
     }
 
-    private fun launchCameraCapture(): Boolean {
-        val dir = File(cacheDir, "camera").apply { mkdirs() }
-        val file = File(dir, "capture-${System.currentTimeMillis()}.jpg")
-        val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
-        val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
-            putExtra(MediaStore.EXTRA_OUTPUT, uri)
-            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            clipData = ClipData.newRawUri("capture", uri)
+    private fun mimeTypesForChooser(acceptTypes: List<String>): Array<String> {
+        val mapped = linkedSetOf<String>()
+        for (raw in acceptTypes) {
+            val type = raw.removePrefix(".")
+            val mime = when (type) {
+                "pdf" -> "application/pdf"
+                "jpg", "jpeg" -> "image/jpeg"
+                "png" -> "image/png"
+                "webp" -> "image/webp"
+                "gif" -> "image/gif"
+                "doc" -> "application/msword"
+                "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                else -> if (type.contains("/")) type else null
+            }
+            if (mime != null) mapped.add(mime)
         }
-        val handlers = packageManager.queryIntentActivities(cameraIntent, PackageManager.MATCH_DEFAULT_ONLY)
-        if (handlers.isEmpty()) {
+        return mapped.toTypedArray()
+    }
+
+    private fun openImagePicker() {
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }
+        launchChooser(intent)
+    }
+
+    private fun launchChooser(intent: Intent) {
+        try {
+            fileChooserLauncher.launch(Intent.createChooser(intent, getString(R.string.choose_file)))
+        } catch (_: ActivityNotFoundException) {
+            finishFileChooser(null)
+        }
+    }
+
+    private fun finishFileChooser(uris: Array<Uri>?) {
+        val callback = filePathCallback
+        filePathCallback = null
+        callback?.onReceiveValue(uris)
+    }
+
+    private fun openCamera(): Boolean {
+        try {
+            val dir = File(cacheDir, "camera").apply { mkdirs() }
+            val file = File(dir, "capture-${System.currentTimeMillis()}.jpg")
+            file.createNewFile()
+            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
+            val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                clipData = ClipData.newRawUri("capture", uri)
+            }
+            val handlers = packageManager.queryIntentActivities(cameraIntent, 0)
+            for (handler in handlers) {
+                grantUriPermission(
+                    handler.activityInfo.packageName,
+                    uri,
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            cameraOutputUri = uri
+            cameraLauncher.launch(cameraIntent)
+            return true
+        } catch (_: ActivityNotFoundException) {
+            cameraOutputUri = null
+            return false
+        } catch (_: SecurityException) {
+            cameraOutputUri = null
+            return false
+        } catch (_: IllegalArgumentException) {
+            cameraOutputUri = null
             return false
         }
-        for (handler in handlers) {
-            grantUriPermission(
-                handler.activityInfo.packageName,
-                uri,
-                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION,
-            )
-        }
-        cameraOutputUri = uri
-        cameraLauncher.launch(cameraIntent)
-        return true
     }
 
     private fun injectScrollTracker() {
