@@ -179,13 +179,25 @@ function SettingsViewInner() {
   };
 
   return (
-    <>
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <Header title="Настройки" subtitle={subtitle} />
-      <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
-        <Tabs value={tab} onValueChange={handleTabChange} className="w-full min-w-0 max-w-5xl p-4 sm:p-6">
-          <GroupedTabsNav groups={groups} wrap />
-
-          <TabsContent value="profile" className="mt-4">
+      <Tabs
+        value={tab}
+        onValueChange={handleTabChange}
+        className="flex min-h-0 w-full flex-1 flex-col overflow-hidden"
+      >
+        <div className="relative z-20 shrink-0 border-b bg-card">
+          <div className="mx-auto w-full max-w-5xl px-3 py-2 sm:px-6">
+            <GroupedTabsNav
+              groups={groups}
+              wrap
+              className="static top-auto z-auto mx-0 border-0 bg-transparent px-0 pb-0 pt-0 shadow-none backdrop-blur-none"
+            />
+          </div>
+        </div>
+        <div className="page-content min-h-0">
+        <div className="mx-auto w-full min-w-0 max-w-5xl">
+          <TabsContent value="profile" className="mt-0">
             <ProfilePanel />
           </TabsContent>
 
@@ -254,8 +266,9 @@ function SettingsViewInner() {
               <CompaniesPanel />
             </TabsContent>
           )}
-        </Tabs>
-      </div>
-    </>
+        </div>
+        </div>
+      </Tabs>
+    </div>
   );
 }
