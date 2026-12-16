@@ -518,10 +518,9 @@ export function formatWelcomeMessage(chatId: number | string, botName?: string |
     "",
     `Ваш Chat ID: <code>${chatId}</code>`,
     "",
-    "Скопируйте ID и добавьте в CRM:",
-    "Настройки → Telegram → Привязать",
+    "Удобнее: откройте ссылку из <b>Настройки → Профиль</b>.",
     "",
-    "Или отправьте: <code>/link ваш@email.com</code>",
+    "Или скопируйте ID в профиль, либо отправьте: <code>/link ваш@email.com</code>",
     "",
     "После привязки вы будете получать уведомления о сделках.",
   ].join("\n");

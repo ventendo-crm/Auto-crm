@@ -3,6 +3,7 @@
 import { Loader2, Plus, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { CopyStaffMessengerInvite } from "@/components/settings/copy-staff-messenger-invite";
 import { DeleteUserDialog } from "@/components/settings/delete-user-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -96,7 +97,9 @@ export function UsersPanel() {
         <div>
           <CardTitle className="text-base">Пользователи</CardTitle>
           <CardDescription className="mt-1">
-            Все учётные записи системы: администраторы, менеджеры, наблюдатели и клиенты
+            Все учётные записи системы: администраторы, менеджеры, наблюдатели и клиенты.
+            Кнопки MAX и Telegram копируют ссылку для этого сотрудника — отправьте её ему, он
+            нажмёт Start.
           </CardDescription>
         </div>
 
@@ -226,6 +229,9 @@ export function UsersPanel() {
                 </div>
 
                 <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
+                  {user.role.name !== "CLIENT" ? (
+                    <CopyStaffMessengerInvite userId={user.id} userName={user.name} />
+                  ) : null}
                   {user.role.name === "MANAGER" && (
                     <div className="text-sm text-muted-foreground sm:text-right">
                       <p className="font-medium text-foreground">

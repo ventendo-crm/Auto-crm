@@ -152,6 +152,40 @@ export const api = {
       request<{ delivered: boolean; userId: string }>("/api/auth/max/test", {
         method: "POST",
       }),
+    messengerInvite: () =>
+      request<{
+        telegramInvite: {
+          inviteUrl: string;
+          botUsername: string;
+          linked: boolean;
+          telegramChatId: string | null;
+          expiresAt: string;
+        } | null;
+        maxInvite: {
+          inviteUrl: string;
+          botUsername: string;
+          linked: boolean;
+          maxUserId: string | null;
+          expiresAt: string;
+        } | null;
+      }>("/api/auth/messenger-invite"),
+    refreshMessengerInvite: () =>
+      request<{
+        telegramInvite: {
+          inviteUrl: string;
+          botUsername: string;
+          linked: boolean;
+          telegramChatId: string | null;
+          expiresAt: string;
+        } | null;
+        maxInvite: {
+          inviteUrl: string;
+          botUsername: string;
+          linked: boolean;
+          maxUserId: string | null;
+          expiresAt: string;
+        } | null;
+      }>("/api/auth/messenger-invite", { method: "POST" }),
     changePassword: (currentPassword: string, newPassword: string) =>
       request<{ message: string }>("/api/auth/password", {
         method: "PATCH",
@@ -1268,6 +1302,23 @@ export const api = {
         throw new Error(json.error ?? "Delete failed");
       }
     },
+    messengerInvite: (id: string) =>
+      request<{
+        telegramInvite: {
+          inviteUrl: string;
+          botUsername: string;
+          linked: boolean;
+          telegramChatId: string | null;
+          expiresAt: string;
+        } | null;
+        maxInvite: {
+          inviteUrl: string;
+          botUsername: string;
+          linked: boolean;
+          maxUserId: string | null;
+          expiresAt: string;
+        } | null;
+      }>(`/api/users/${id}/messenger-invite`),
   },
 
   roles: {

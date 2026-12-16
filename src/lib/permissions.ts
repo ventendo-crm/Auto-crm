@@ -252,6 +252,16 @@ export function canManageManagers(role: RoleName): boolean {
   return role === ROLES.ADMIN || role === ROLES.MANAGER;
 }
 
+export function canInviteStaffMessenger(
+  actor: { id: string; role: RoleName },
+  target: { id: string; role: RoleName },
+): boolean {
+  if (target.role === ROLES.CLIENT) return false;
+  if (actor.id === target.id) return true;
+  if (canManageUsers(actor.role)) return true;
+  return canManageManagers(actor.role) && target.role === ROLES.MANAGER;
+}
+
 export function canViewAllDeals(role: RoleName): boolean {
   return role === ROLES.ADMIN || role === ROLES.VIEWER;
 }

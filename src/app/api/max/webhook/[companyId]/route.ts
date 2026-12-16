@@ -8,7 +8,7 @@ import {
   updateUserId,
   type MaxUpdate,
 } from "@/lib/max/webhook-update";
-import { formatClientBoundMessage } from "@/lib/client-invite";
+import { formatBoundMessengerMessage } from "@/lib/client-invite";
 import { linkClientByInviteToken } from "@/lib/services/client-account";
 
 export async function POST(
@@ -71,10 +71,10 @@ async function handleUpdate(
       if (!result.ok) {
         await send(
           result.reason === "expired"
-            ? "Срок действия ссылки истёк. Попросите менеджера прислать новую."
+            ? "Срок действия ссылки истёк. Скопируйте новую в Настройки → Профиль или попросите менеджера."
             : result.reason === "empty"
-              ? "Ссылка приглашения неполная. Попросите менеджера прислать новую."
-              : "Ссылка приглашения недействительна. Попросите менеджера прислать новую.",
+              ? "Ссылка приглашения неполная. Скопируйте её ещё раз."
+              : "Ссылка приглашения недействительна. Скопируйте новую в Настройки → Профиль или попросите менеджера.",
         );
         return;
       }
@@ -88,7 +88,7 @@ async function handleUpdate(
         result.already ? "already" : "new",
       );
       await send(
-        formatClientBoundMessage({
+        formatBoundMessengerMessage({
           name: result.name,
           already: result.already,
           cabinetUrl: result.cabinetUrl,

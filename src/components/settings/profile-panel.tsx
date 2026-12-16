@@ -3,6 +3,7 @@
 import { BellRing, KeyRound, Loader2, Mail, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { StaffMessengerBind } from "@/components/settings/staff-messenger-bind";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -361,18 +362,34 @@ export function ProfilePanel() {
 
         <Separator />
 
+        {!isClient ? (
+          <>
+            <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
+              <p className="text-sm font-medium">Привязать мессенджер одной ссылкой</p>
+              <StaffMessengerBind />
+            </div>
+            <Separator />
+          </>
+        ) : null}
+
         <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
           <div>
             <p className="text-sm font-medium">Уведомления в Telegram</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              1. Напишите боту <code>/start</code> или <code>/link ваш@email.com</code>
-              <br />
-              2. Скопируйте Chat ID и сохраните ниже
-            </p>
+            {isClient ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                1. Напишите боту <code>/start</code> или <code>/link ваш@email.com</code>
+                <br />
+                2. Скопируйте Chat ID и сохраните ниже
+              </p>
+            ) : (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Отвязка, тест и запасной способ через Chat ID.
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="telegram-chat-id">Chat ID</Label>
+            <Label htmlFor="telegram-chat-id">{isClient ? "Chat ID" : "Chat ID вручную"}</Label>
             <Input
               id="telegram-chat-id"
               placeholder="Например: 123456789"
@@ -405,16 +422,22 @@ export function ProfilePanel() {
         <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
           <div>
             <p className="text-sm font-medium">Уведомления в MAX</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              1. Напишите боту компании в MAX <code>/start</code> или{" "}
-              <code>/link ваш@email.com</code>
-              <br />
-              2. Скопируйте ID и сохраните ниже
-            </p>
+            {isClient ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                1. Напишите боту компании в MAX <code>/start</code> или{" "}
+                <code>/link ваш@email.com</code>
+                <br />
+                2. Скопируйте ID и сохраните ниже
+              </p>
+            ) : (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Отвязка, тест и запасной способ через ID.
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="max-user-id">ID в MAX</Label>
+            <Label htmlFor="max-user-id">{isClient ? "ID в MAX" : "ID в MAX вручную"}</Label>
             <Input
               id="max-user-id"
               placeholder="Например: 123456789"
