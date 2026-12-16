@@ -27,6 +27,9 @@ import { DashboardData, User } from "@/lib/types";
 
 const ALL_MANAGERS = "all";
 
+const managerChipClass =
+  "h-8 rounded-full border border-border bg-card px-3 text-sm font-medium text-foreground shadow-none hover:bg-muted/40 data-[state=active]:border-brand/40 data-[state=active]:bg-brand-muted data-[state=active]:text-foreground data-[state=active]:shadow-none";
+
 export default function DashboardPage() {
   const { user } = useAuth();
   const { settings } = useCompanyWorkspace();
@@ -170,10 +173,12 @@ export default function DashboardPage() {
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           {isAdmin && managers.length > 0 && (
             <Tabs value={selectedManagerId} onValueChange={setSelectedManagerId} className="min-w-0 w-full md:flex-1">
-              <TabsList className="flex h-auto w-full max-w-full flex-wrap justify-start gap-1 p-1 sm:inline-flex sm:w-max sm:max-w-none sm:flex-nowrap sm:gap-0.5">
-                <TabsTrigger value={ALL_MANAGERS}>Все менеджеры</TabsTrigger>
+              <TabsList className="flex h-auto w-full max-w-full flex-wrap justify-start gap-2 bg-transparent p-0 text-foreground">
+                <TabsTrigger value={ALL_MANAGERS} className={managerChipClass}>
+                  Все менеджеры
+                </TabsTrigger>
                 {managers.map((manager) => (
-                  <TabsTrigger key={manager.id} value={manager.id}>
+                  <TabsTrigger key={manager.id} value={manager.id} className={managerChipClass}>
                     {manager.name}
                   </TabsTrigger>
                 ))}
