@@ -53,6 +53,17 @@ function unsignedCrc(value: number): number {
  * ZIP без сжатия. CRC пишется в data descriptor, поэтому файл можно отдать потоком
  * и не держать его целиком в памяти.
  */
+/** Точный размер ZIP, который запишет createStoredZipStream. Нужен заголовку Content-Length. */
+export function storedZipByteLength(entries: { name: string; size: number }[]): number {
+  let total = 22;
+  for (const entry of entries) {
+    const nameLength = Buffer.byteLength(entry.name, "utf8");
+    total += 30 + nameLength + entry.size + 16;
+    total += 46 + nameLength;
+  }
+  return total;
+}
+
 export function createStoredZipStream(entries: ZipEntrySource[], createdAt = new Date()): Readable {
   if (entries.length > 0xffff) {
     throw new Error("В архиве больше 65535 файлов");

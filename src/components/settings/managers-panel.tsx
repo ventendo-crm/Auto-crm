@@ -92,7 +92,7 @@ export function ManagersPanel({
           <CardDescription className="mt-1">
             Добавляйте менеджеров — вы будете видеть сделки друг друга, но не чужих менеджеров.
             Кнопки MAX и Telegram копируют ссылку для этого человека: отправьте её ему, он нажмёт
-            Start.
+            Start. Метка «привязан» стоит у мессенджера, который он уже подключил.
           </CardDescription>
         </div>
 
@@ -194,22 +194,30 @@ export function ManagersPanel({
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
-                  <CopyStaffMessengerInvite userId={manager.id} userName={manager.name} />
-                  <div className="text-sm text-muted-foreground sm:text-right">
-                    <p className="font-medium text-foreground">
-                      {manager._count?.deals ?? 0}
-                    </p>
-                    <p className="text-xs">привязанных сделок</p>
-                  </div>
-
+                <div className="flex w-full flex-wrap items-start gap-2 sm:flex-1">
+                  <CopyStaffMessengerInvite
+                    userId={manager.id}
+                    userName={manager.name}
+                    telegramLinked={Boolean(manager.telegramChatId)}
+                    maxLinked={Boolean(manager.maxUserId)}
+                  />
+                  <p className="flex min-h-9 min-w-[7.5rem] flex-1 items-center justify-center text-center text-sm leading-tight text-muted-foreground">
+                    <span>
+                      <span className="font-medium text-foreground">
+                        {manager._count?.deals ?? 0}
+                      </span>{" "}
+                      привязанных сделок
+                    </span>
+                  </p>
                   {canDeleteUsers && (
-                    <DeleteUserDialog
-                      userId={manager.id}
-                      userName={manager.name}
-                      dealsCount={manager._count?.deals ?? 0}
-                      onDeleted={load}
-                    />
+                    <div className="min-w-[7.5rem] flex-1 [&_button]:w-full">
+                      <DeleteUserDialog
+                        userId={manager.id}
+                        userName={manager.name}
+                        dealsCount={manager._count?.deals ?? 0}
+                        onDeleted={load}
+                      />
+                    </div>
                   )}
                 </div>
               </div>

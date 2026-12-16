@@ -3,15 +3,20 @@
 import { Copy, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api-client";
 
 export function CopyStaffMessengerInvite({
   userId,
   userName,
+  telegramLinked,
+  maxLinked,
 }: {
   userId: string;
   userName: string;
+  telegramLinked: boolean;
+  maxLinked: boolean;
 }) {
   const [busy, setBusy] = useState<"max" | "telegram" | null>(null);
 
@@ -43,31 +48,53 @@ export function CopyStaffMessengerInvite({
   };
 
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={busy !== null}
-        onClick={() => void copy("max")}
-      >
-        {busy === "max" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />}
-        MAX
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={busy !== null}
-        onClick={() => void copy("telegram")}
-      >
-        {busy === "telegram" ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
-          <Copy className="h-4 w-4" />
-        )}
-        Telegram
-      </Button>
-    </div>
+    <>
+      <div className="flex min-w-[7.5rem] flex-1 flex-col items-stretch gap-1">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="w-full"
+          disabled={busy !== null}
+          onClick={() => void copy("max")}
+        >
+          {busy === "max" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />}
+          MAX
+        </Button>
+        {maxLinked ? (
+          <Badge
+            variant="outline"
+            className="self-center border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+          >
+            привязан
+          </Badge>
+        ) : null}
+      </div>
+      <div className="flex min-w-[7.5rem] flex-1 flex-col items-stretch gap-1">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="w-full"
+          disabled={busy !== null}
+          onClick={() => void copy("telegram")}
+        >
+          {busy === "telegram" ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Copy className="h-4 w-4" />
+          )}
+          Telegram
+        </Button>
+        {telegramLinked ? (
+          <Badge
+            variant="outline"
+            className="self-center border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+          >
+            привязан
+          </Badge>
+        ) : null}
+      </div>
+    </>
   );
 }
