@@ -67,8 +67,7 @@ export function StaffMessengerBind() {
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
-        Одна ссылка: откройте её в мессенджере и нажмите Start — уведомления CRM включатся. Chat ID
-        вставлять не нужно.
+        Одна ссылка: откройте её в мессенджере и нажмите Start — уведомления CRM включатся.
       </p>
       {loading ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
