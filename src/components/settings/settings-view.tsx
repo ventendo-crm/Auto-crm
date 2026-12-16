@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  Archive,
   Bell,
   Building2,
   Calculator,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppearancePanel } from "@/components/settings/appearance-panel";
+import { DealBackupPanel } from "@/components/settings/deal-backup-panel";
 import { CalculatorExpensesPanel } from "@/components/settings/calculator-expenses-panel";
 import { CompaniesPanel } from "@/components/settings/companies-panel";
 import { CompanyWorkspacePanel } from "@/components/settings/company-workspace-panel";
@@ -47,6 +49,7 @@ const SETTINGS_TABS = new Set([
   "telegram",
   "calendar",
   "calculator",
+  "backup",
   "companies",
 ]);
 
@@ -71,9 +74,9 @@ function SettingsViewInner() {
   const pathname = usePathname();
 
   const subtitle = isPlatformAdmin
-    ? "Профиль, компании, письма, Telegram, календарь, калькулятор и пользователи"
+    ? "Профиль, компании, письма, Telegram, календарь, калькулятор, резервная копия и пользователи"
     : isAdmin
-      ? "Профиль, компания, оформление, уведомления, письма, Telegram, календарь, калькулятор и пользователи"
+      ? "Профиль, компания, оформление, уведомления, письма, Telegram, календарь, калькулятор, резервная копия и пользователи"
       : canManageManagersTab
         ? "Профиль, уведомления и менеджеры"
         : isClient
@@ -111,6 +114,7 @@ function SettingsViewInner() {
       if (settings.modules.calculator) {
         companyItems.push({ value: "calculator", label: "Калькулятор", icon: Calculator });
       }
+      companyItems.push({ value: "backup", label: "Резервная копия", icon: Archive });
     }
 
     const result: GroupedTabGroup[] = [accountGroup];
@@ -236,6 +240,12 @@ function SettingsViewInner() {
           {isAdmin && settings.modules.calculator && (
             <TabsContent value="calculator" className="mt-4">
               <CalculatorExpensesPanel />
+            </TabsContent>
+          )}
+
+          {isAdmin && (
+            <TabsContent value="backup" className="mt-4">
+              <DealBackupPanel />
             </TabsContent>
           )}
 

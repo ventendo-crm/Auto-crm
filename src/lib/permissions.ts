@@ -228,6 +228,14 @@ export function canManageCompanyWorkspace(role: RoleName): boolean {
   return role === ROLES.ADMIN;
 }
 
+export function canExportDealBackup(role: RoleName): boolean {
+  return role === ROLES.ADMIN;
+}
+
+export function canRestoreDealBackup(role: RoleName): boolean {
+  return role === ROLES.ADMIN;
+}
+
 export function canManageCompanyCalculator(role: RoleName): boolean {
   return role === ROLES.ADMIN;
 }
