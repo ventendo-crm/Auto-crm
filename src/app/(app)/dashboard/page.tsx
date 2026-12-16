@@ -11,9 +11,9 @@ import { RecentDeals } from "@/components/dashboard/recent-deals";
 import { StatsCards } from "@/components/dashboard/stats-cards";
 import { TodayReminders } from "@/components/dashboard/today-reminders";
 import { Header } from "@/components/layout/header";
+import { DashboardManagerFilter, ALL_MANAGERS } from "@/components/dashboard/manager-filter";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/use-auth";
 import { useCompanyWorkspace } from "@/hooks/use-company-workspace";
 import { api } from "@/lib/api-client";
@@ -24,11 +24,6 @@ import {
 } from "@/lib/dashboard/widgets";
 import { canManageCompanyDashboard, getClientRoleName, ROLES } from "@/lib/permissions";
 import { DashboardData, User } from "@/lib/types";
-
-const ALL_MANAGERS = "all";
-
-const managerChipClass =
-  "h-8 rounded-full border border-border bg-card px-3 text-sm font-medium text-foreground shadow-none hover:bg-muted/40 data-[state=active]:border-brand/40 data-[state=active]:bg-brand-muted data-[state=active]:text-foreground data-[state=active]:shadow-none";
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -172,18 +167,11 @@ export default function DashboardPage() {
       <div className="page-content">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           {isAdmin && managers.length > 0 && (
-            <Tabs value={selectedManagerId} onValueChange={setSelectedManagerId} className="min-w-0 w-full md:flex-1">
-              <TabsList className="flex h-auto w-full max-w-full flex-wrap justify-start gap-2 bg-transparent p-0 text-foreground">
-                <TabsTrigger value={ALL_MANAGERS} className={managerChipClass}>
-                  Все менеджеры
-                </TabsTrigger>
-                {managers.map((manager) => (
-                  <TabsTrigger key={manager.id} value={manager.id} className={managerChipClass}>
-                    {manager.name}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
+            <DashboardManagerFilter
+              managers={managers}
+              value={selectedManagerId}
+              onChange={setSelectedManagerId}
+            />
           )}
 
           {canEditLayout && !editingLayout && (
