@@ -24,7 +24,7 @@ const clientUserSelect = {
   maxUserId: true,
 } as const;
 
-const TELEGRAM_LINK_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 дней
+const TELEGRAM_LINK_TTL_MS = 1000 * 60 * 60 * 24 * 30 * 6; // 6 месяцев
 
 export function createTelegramLinkToken(): string {
   return randomBytes(16).toString("hex");
