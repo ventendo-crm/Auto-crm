@@ -110,7 +110,12 @@ function OfferItemBlocks({
               onClick={() => onEstimateOpenChange(true)}
               className="block w-full overflow-hidden rounded-lg bg-white text-left"
             >
-              <img src={item.estimateUrl} alt="Расчёт растаможки" className="w-full" />
+              <img
+                key={item.estimateUrl}
+                src={item.estimateUrl}
+                alt="Расчёт растаможки"
+                className="w-full"
+              />
             </button>
             <Dialog open={estimateOpen} onOpenChange={onEstimateOpenChange}>
               <DialogContent
@@ -148,7 +153,7 @@ export function PublicCalculatorOfferView({ token }: { token: string }) {
   useEffect(() => {
     void (async () => {
       try {
-        const response = await fetch(`/api/public/offers/${token}`);
+        const response = await fetch(`/api/public/offers/${token}`, { cache: "no-store" });
         const json = (await response.json()) as {
           success?: boolean;
           data?: PublicCalculatorOffer;

@@ -428,8 +428,10 @@ export async function getOwnedCalculatorOffer(
       equipmentKeys: item.equipment.map((entry) => entry.key),
       sourceUrl: item.sourceUrl,
       totalLabel: item.totalLabel,
-      photoUrls: item.photos.map((fileName) => publicOfferFilePath(normalized, fileName)),
-      estimateUrl: item.estimateFile ? publicOfferFilePath(normalized, item.estimateFile) : null,
+      photoUrls: item.photos.map((fileName) => publicOfferFilePath(normalized, fileName, meta.expiresAt)),
+      estimateUrl: item.estimateFile
+        ? publicOfferFilePath(normalized, item.estimateFile, meta.expiresAt)
+        : null,
       calc: item.calc ?? null,
     })),
   };
@@ -460,8 +462,10 @@ export async function getPublicCalculatorOffer(token: string): Promise<PublicCal
     equipment: item.equipment,
     sourceUrl: item.sourceUrl,
     totalLabel: item.totalLabel,
-    photoUrls: item.photos.map((fileName) => publicOfferFilePath(token, fileName)),
-    estimateUrl: item.estimateFile ? publicOfferFilePath(token, item.estimateFile) : null,
+    photoUrls: item.photos.map((fileName) => publicOfferFilePath(token, fileName, meta.expiresAt)),
+    estimateUrl: item.estimateFile
+      ? publicOfferFilePath(token, item.estimateFile, meta.expiresAt)
+      : null,
   }));
 
   return {
