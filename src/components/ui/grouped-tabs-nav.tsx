@@ -131,6 +131,7 @@ export function GroupedTabsNav({ groups, className, wrap = false }: GroupedTabsN
   const shortScreen = useIsShortScreen();
   const phoneRows = isMobile && !wrap && !shortScreen;
   const phoneStrip = isMobile && !wrap && shortScreen;
+  const wrapStrip = isMobile && wrap;
   const items = groups.flatMap((group) => group.items);
   const phoneColumns = items.length <= 2 ? Math.max(1, items.length) : Math.ceil(items.length / 2);
 
@@ -144,8 +145,8 @@ export function GroupedTabsNav({ groups, className, wrap = false }: GroupedTabsN
       <TabsList
           className={cn(
             "h-auto w-full justify-start gap-1.5 rounded-none border-0 bg-transparent p-0 pb-1 shadow-none",
-            phoneRows ? "grid items-stretch overflow-x-visible" : phoneStrip
-                ? "flex flex-nowrap gap-1.5 overflow-x-auto"
+            phoneRows ? "grid items-stretch overflow-x-visible" : phoneStrip || wrapStrip
+                ? "flex w-full flex-nowrap gap-1.5 overflow-x-auto scrollbar-thin"
                 : wrap
                 ? "inline-flex flex-wrap overflow-x-visible"
                 : "inline-flex flex-nowrap overflow-x-auto scrollbar-thin md:flex-wrap md:overflow-x-visible",
