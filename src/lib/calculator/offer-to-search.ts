@@ -1,3 +1,4 @@
+import { parseOfferCalcInput } from "@/lib/calculator/offer-calc";
 import { formatOfferEquipmentLines } from "@/lib/calculator/offer-equipment";
 import { formatOfferCarYear, formatOfferMileageKm, parseOfferCarYear } from "@/lib/calculator/offer-share";
 import type { CustomsCalculatorInput } from "@/lib/customs-calculator";
@@ -66,19 +67,9 @@ export function parseOfferCalcPayload(
   raw: unknown,
   carYear?: number | null,
 ): OfferSearchEstimateBody | null {
-  if (raw == null) return null;
-  let value: unknown = raw;
-  if (typeof raw === "string") {
-    const trimmed = raw.trim();
-    if (!trimmed) return null;
-    try {
-      value = JSON.parse(trimmed);
-    } catch {
-      return null;
-    }
-  }
-  if (!value || typeof value !== "object") return null;
-  const body = estimateBodyFromCalcInput(value as CustomsCalculatorInput, carYear);
+  const input = parseOfferCalcInput(raw);
+  if (!input) return null;
+  const body = estimateBodyFromCalcInput(input, carYear);
   if (!body) return null;
   const parsed = upsertVariantCustomsEstimateSchema.safeParse(body);
   return parsed.success ? parsed.data : null;

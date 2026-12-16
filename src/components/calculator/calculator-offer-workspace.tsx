@@ -31,6 +31,7 @@ import {
   resolvePublicOfferAbsoluteUrl,
 } from "@/lib/calculator/offer-share";
 import type { AdditionalOptionGroupDefinition } from "@/lib/additional-options";
+import { parseOfferCalcInput } from "@/lib/calculator/offer-calc";
 import { snapshotOfferEquipment } from "@/lib/calculator/offer-equipment";
 import { isPhoneFileShare, buildOfferShareText, shareOfferPackage } from "@/lib/calculator/share-export";
 import type { CustomsCalculatorInput } from "@/lib/customs-calculator";
@@ -46,6 +47,7 @@ const STORAGE_SELECTION = "crm-offer-selection-title";
 const STORAGE_EQUIPMENT = "crm-offer-equipment";
 const STORAGE_MILEAGE = "crm-offer-mileage";
 const STORAGE_CAR_YEAR = "crm-offer-car-year";
+const STORAGE_CALC = "crm-offer-calc";
 const STORAGE_LAST_TOKEN = "crm-offer-last-token";
 
 async function fileFromOfferUrl(url: string, fileName: string): Promise<File> {
@@ -158,6 +160,67 @@ function createVariant(overrides: Partial<OfferVariant> = {}): OfferVariant {
   };
 }
 
+function toOfferFormItem(item: OfferVariant) {
+  return {
+    vehicleTitle: item.vehicleTitle,
+    mileageKm: item.mileageKm,
+    carYear: parseOfferCarYear(item.carYearDigits),
+    description: item.description,
+    equipmentKeys: item.equipmentKeys,
+    sourceUrl: item.sourceUrl,
+    totalLabel: item.totalLabel,
+    photos: item.photos.map((photo) => photo.file),
+    estimate: item.estimateFile,
+    calc: item.calcInput,
+  };
+}
+
+async function variantsFromOwnedOffer(token: string): Promise<{
+  selectionTitle: string;
+  variants: OfferVariant[];
+}> {
+  const offer = await api.calculatorOffers.get(token);
+  const loaded = await Promise.all(
+    offer.items.map(async (item, index) => {
+      const photos: OfferPhoto[] = await Promise.all(
+        item.photoUrls.map(async (url, photoIndex) => {
+          const fileName = fileNameFromOfferUrl(url, `photo-${photoIndex + 1}.jpg`);
+          const file = await fileFromOfferUrl(url, fileName);
+          return {
+            id: `${token}-${index}-${photoIndex}-${fileName}`,
+            file,
+            previewUrl: URL.createObjectURL(file),
+          };
+        }),
+      );
+      let estimateFile: File | null = null;
+      if (item.estimateUrl) {
+        estimateFile = await fileFromOfferUrl(
+          item.estimateUrl,
+          fileNameFromOfferUrl(item.estimateUrl, "estimate.jpg"),
+        );
+      }
+      return createVariant({
+        vehicleTitle: item.vehicleTitle ?? "",
+        mileageKm: item.mileageKm,
+        carYearDigits: item.carYear != null ? String(item.carYear) : "",
+        description: item.description,
+        equipmentKeys: item.equipmentKeys,
+        sourceUrl: item.sourceUrl ?? "",
+        photos,
+        estimateFile,
+        totalLabel: item.totalLabel,
+        calcInput: parseOfferCalcInput(item.calc),
+        calcEpoch: Date.now() + index,
+      });
+    }),
+  );
+  return {
+    selectionTitle: offer.selectionTitle ?? "",
+    variants: loaded.length > 0 ? loaded : [createVariant()],
+  };
+}
+
 function variantHasContent(variant: OfferVariant, isActive: boolean, captureApi: CalculatorCaptureApi | null) {
   return Boolean(
     variant.vehicleTitle.trim() ||
@@ -267,6 +330,7 @@ export function CalculatorOfferWorkspace() {
   const [updating, setUpdating] = useState(false);
   const [opening, setOpening] = useState(false);
   const [openLinkInput, setOpenLinkInput] = useState("");
+  const [draftHydrated, setDraftHydrated] = useState(false);
   const busy = sharing || switching || updating || opening;
   const activeIdRef = useRef(activeId);
   activeIdRef.current = activeId;
@@ -283,13 +347,14 @@ export function CalculatorOfferWorkspace() {
     variantHasContent(variant, variant.id === active.id, captureApiRef.current),
   ).length;
 
-  useEffect(() => {
+  const restoreDraftFromSession = () => {
     try {
       const storedTitle = sessionStorage.getItem(STORAGE_TITLE) ?? "";
       const storedDescription = sessionStorage.getItem(STORAGE_DESCRIPTION) ?? "";
       const storedLink = sessionStorage.getItem(STORAGE_LINK) ?? "";
       const storedMileage = parseOfferMileageKm(sessionStorage.getItem(STORAGE_MILEAGE));
       const storedYear = formatOfferCarYearInput(sessionStorage.getItem(STORAGE_CAR_YEAR) ?? "");
+      const storedCalc = parseOfferCalcInput(sessionStorage.getItem(STORAGE_CALC));
       let storedEquipment: string[] = [];
       try {
         storedEquipment = JSON.parse(sessionStorage.getItem(STORAGE_EQUIPMENT) ?? "[]") as string[];
@@ -298,15 +363,14 @@ export function CalculatorOfferWorkspace() {
         storedEquipment = [];
       }
       setSelectionTitle(sessionStorage.getItem(STORAGE_SELECTION) ?? "");
-      const lastToken = sessionStorage.getItem(STORAGE_LAST_TOKEN) ?? "";
-      if (lastToken) setOpenLinkInput(lastToken);
       if (
         storedTitle ||
         storedDescription ||
         storedLink ||
         storedEquipment.length > 0 ||
         storedMileage != null ||
-        storedYear
+        storedYear ||
+        storedCalc
       ) {
         setVariants((current) =>
           current.map((variant, index) =>
@@ -319,6 +383,8 @@ export function CalculatorOfferWorkspace() {
                   description: storedDescription,
                   equipmentKeys: storedEquipment.filter((key) => typeof key === "string"),
                   sourceUrl: storedLink,
+                  calcInput: storedCalc ?? variant.calcInput,
+                  calcEpoch: variant.calcEpoch + 1,
                 }
               : variant,
           ),
@@ -327,9 +393,71 @@ export function CalculatorOfferWorkspace() {
     } catch {
       // sessionStorage может быть недоступен
     }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    const lastToken = (() => {
+      try {
+        return sessionStorage.getItem(STORAGE_LAST_TOKEN) ?? "";
+      } catch {
+        return "";
+      }
+    })();
+    if (lastToken) {
+      setOpenLinkInput(lastToken);
+      setOpening(true);
+      void variantsFromOwnedOffer(lastToken)
+        .then((loaded) => {
+          if (cancelled) {
+            loaded.variants.forEach((variant) => {
+              variant.photos.forEach((photo) => URL.revokeObjectURL(photo.previewUrl));
+            });
+            return;
+          }
+          variantsRef.current.forEach((variant) => {
+            variant.photos.forEach((photo) => URL.revokeObjectURL(photo.previewUrl));
+          });
+          setSelectionTitle(loaded.selectionTitle);
+          let sessionCalc: CustomsCalculatorInput | null = null;
+          try {
+            sessionCalc = parseOfferCalcInput(sessionStorage.getItem(STORAGE_CALC));
+          } catch {
+            sessionCalc = null;
+          }
+          setVariants(
+            sessionCalc
+              ? loaded.variants.map((variant, index) =>
+                  index === 0
+                    ? { ...variant, calcInput: sessionCalc, calcEpoch: variant.calcEpoch + 1 }
+                    : variant,
+                )
+              : loaded.variants,
+          );
+          setActiveId(loaded.variants[0]!.id);
+          setCreatedLink(resolvePublicOfferAbsoluteUrl(lastToken));
+          setCreatedToken(lastToken);
+        })
+        .catch(() => {
+          if (!cancelled) restoreDraftFromSession();
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setOpening(false);
+            setDraftHydrated(true);
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+    restoreDraftFromSession();
+    setDraftHydrated(true);
+    return undefined;
   }, []);
 
   useEffect(() => {
+    if (!draftHydrated) return;
     try {
       const first = variants[0];
       sessionStorage.setItem(STORAGE_SELECTION, selectionTitle);
@@ -339,10 +467,11 @@ export function CalculatorOfferWorkspace() {
       sessionStorage.setItem(STORAGE_DESCRIPTION, first?.description ?? "");
       sessionStorage.setItem(STORAGE_EQUIPMENT, JSON.stringify(first?.equipmentKeys ?? []));
       sessionStorage.setItem(STORAGE_LINK, first?.sourceUrl ?? "");
+      sessionStorage.setItem(STORAGE_CALC, first?.calcInput ? JSON.stringify(first.calcInput) : "");
     } catch {
       // ignore quota
     }
-  }, [selectionTitle, variants]);
+  }, [draftHydrated, selectionTitle, variants]);
 
   useEffect(() => {
     return () => {
@@ -385,12 +514,13 @@ export function CalculatorOfferWorkspace() {
       }
     }
     const total = captureApi?.totalWithCar() ?? null;
-    const calcInput = captureApi?.currentInput() ?? null;
+    const liveInput = captureApi?.currentInput() ?? null;
     return list.map((variant) => {
       if (variant.id !== id) return variant;
+      const keepLiveCalc = Boolean(liveInput && (variant.calcInput || captureApi?.canCapture()));
       return {
         ...variant,
-        calcInput: calcInput ?? variant.calcInput,
+        calcInput: keepLiveCalc ? liveInput : variant.calcInput,
         estimateFile: estimateFile ?? variant.estimateFile,
         totalLabel: total != null ? formatCurrency(total) : variant.totalLabel,
       };
@@ -576,17 +706,7 @@ export function CalculatorOfferWorkspace() {
 
     const created = await api.calculatorOffers.create({
       selectionTitle,
-      items: items.map((item) => ({
-        vehicleTitle: item.vehicleTitle,
-        mileageKm: item.mileageKm,
-        carYear: parseOfferCarYear(item.carYearDigits),
-        description: item.description,
-        equipmentKeys: item.equipmentKeys,
-        sourceUrl: item.sourceUrl,
-        totalLabel: item.totalLabel,
-        photos: item.photos.map((photo) => photo.file),
-        estimate: item.estimateFile,
-      })),
+      items: items.map(toOfferFormItem),
     });
     const url = resolvePublicOfferAbsoluteUrl(created.token);
     const clipboard = buildSelectionLinkClipboard(url, {
@@ -628,17 +748,7 @@ export function CalculatorOfferWorkspace() {
 
     const updated = await api.calculatorOffers.update(token, {
       selectionTitle,
-      items: items.map((item) => ({
-        vehicleTitle: item.vehicleTitle,
-        mileageKm: item.mileageKm,
-        carYear: parseOfferCarYear(item.carYearDigits),
-        description: item.description,
-        equipmentKeys: item.equipmentKeys,
-        sourceUrl: item.sourceUrl,
-        totalLabel: item.totalLabel,
-        photos: item.photos.map((photo) => photo.file),
-        estimate: item.estimateFile,
-      })),
+      items: items.map(toOfferFormItem),
     });
     const url = resolvePublicOfferAbsoluteUrl(updated.token);
     const clipboard = buildSelectionLinkClipboard(url, {
@@ -764,53 +874,19 @@ export function CalculatorOfferWorkspace() {
     }
     setOpening(true);
     try {
-      const offer = await api.calculatorOffers.get(token);
-      const loaded = await Promise.all(
-        offer.items.map(async (item, index) => {
-          const photos: OfferPhoto[] = await Promise.all(
-            item.photoUrls.map(async (url, photoIndex) => {
-              const fileName = fileNameFromOfferUrl(url, `photo-${photoIndex + 1}.jpg`);
-              const file = await fileFromOfferUrl(url, fileName);
-              return {
-                id: `${token}-${index}-${photoIndex}-${fileName}`,
-                file,
-                previewUrl: URL.createObjectURL(file),
-              };
-            }),
-          );
-          let estimateFile: File | null = null;
-          if (item.estimateUrl) {
-            estimateFile = await fileFromOfferUrl(
-              item.estimateUrl,
-              fileNameFromOfferUrl(item.estimateUrl, "estimate.jpg"),
-            );
-          }
-          return createVariant({
-            vehicleTitle: item.vehicleTitle ?? "",
-            mileageKm: item.mileageKm,
-            carYearDigits: item.carYear != null ? String(item.carYear) : "",
-            description: item.description,
-            equipmentKeys: item.equipmentKeys,
-            sourceUrl: item.sourceUrl ?? "",
-            photos,
-            estimateFile,
-            totalLabel: item.totalLabel,
-          });
-        }),
-      );
-      const next = loaded.length > 0 ? loaded : [createVariant()];
+      const loaded = await variantsFromOwnedOffer(token);
       variantsRef.current.forEach((variant) => {
         variant.photos.forEach((photo) => URL.revokeObjectURL(photo.previewUrl));
       });
-      setSelectionTitle(offer.selectionTitle ?? "");
-      setVariants(next);
-      setActiveId(next[0]!.id);
-      const url = resolvePublicOfferAbsoluteUrl(offer.token);
+      setSelectionTitle(loaded.selectionTitle);
+      setVariants(loaded.variants);
+      setActiveId(loaded.variants[0]!.id);
+      const url = resolvePublicOfferAbsoluteUrl(token);
       setCreatedLink(url);
-      setCreatedToken(offer.token);
-      setOpenLinkInput(offer.token);
+      setCreatedToken(token);
+      setOpenLinkInput(token);
       try {
-        sessionStorage.setItem(STORAGE_LAST_TOKEN, offer.token);
+        sessionStorage.setItem(STORAGE_LAST_TOKEN, token);
       } catch {
         // ignore
       }
@@ -1148,7 +1224,7 @@ export function CalculatorOfferWorkspace() {
         key={`${active.id}-${active.calcEpoch}`}
         captureApiRef={captureApiRef}
         embedded
-        persistLocal={active.id === variants[0]?.id}
+        persistLocal={false}
         initialInput={active.calcInput}
         embeddedActions={
           previousVariant ? (
@@ -1250,18 +1326,7 @@ export function CalculatorOfferWorkspace() {
             collectItems={async () => {
               const list = await snapshotActive();
               setVariants(list);
-              return collectFilledItems(list).map((item) => ({
-                vehicleTitle: item.vehicleTitle,
-                mileageKm: item.mileageKm,
-                carYear: parseOfferCarYear(item.carYearDigits),
-                description: item.description,
-                equipmentKeys: item.equipmentKeys,
-                sourceUrl: item.sourceUrl,
-                totalLabel: item.totalLabel,
-                photos: item.photos.map((photo) => photo.file),
-                estimate: item.estimateFile,
-                calc: item.calcInput,
-              }));
+              return collectFilledItems(list).map(toOfferFormItem);
             }}
           />
           <Button

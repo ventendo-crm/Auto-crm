@@ -3,6 +3,7 @@ import { createReadStream } from "fs";
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "fs/promises";
 import path from "path";
 import { Readable } from "stream";
+import { parseOfferCalcInput } from "@/lib/calculator/offer-calc";
 import { parseOfferEquipmentKeys, snapshotOfferEquipment } from "@/lib/calculator/offer-equipment";
 import {
   assertSafeOfferFileName,
@@ -315,6 +316,7 @@ async function materializeOfferDir(params: {
       totalLabel: item.totalLabel,
       photos: savedPhotos,
       estimateFile,
+      calc: parseOfferCalcInput(item.calcJson),
     });
   }
 
@@ -428,6 +430,7 @@ export async function getOwnedCalculatorOffer(
       totalLabel: item.totalLabel,
       photoUrls: item.photos.map((fileName) => publicOfferFilePath(normalized, fileName)),
       estimateUrl: item.estimateFile ? publicOfferFilePath(normalized, item.estimateFile) : null,
+      calc: item.calc ?? null,
     })),
   };
 }

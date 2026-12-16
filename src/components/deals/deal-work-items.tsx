@@ -152,20 +152,20 @@ export function DealWorkItems({
   const timeDirty = saved != null && (sendTime !== saved.sendTime || timeZone !== saved.timeZone);
   const fieldsDisabled = saving || !canManageSettings;
 
-  const whenOptions: Array<{ value: WhenChoice; label: string }> = addressingColleague
-    ? [{ value: "now", label: "Сейчас" }]
-    : [
-        ...(canManageTasks ? [{ value: "date" as const, label: "В дату" }] : []),
-        ...(canManageSettings ? [{ value: "repeat" as const, label: "Повторять" }] : []),
-      ];
+  const whenOptions: Array<{ value: WhenChoice; label: string }> = [
+    ...(canManageTasks ? [{ value: "date" as const, label: "В дату" }] : []),
+    ...(canManageSettings && !addressingColleague ? [{ value: "repeat" as const, label: "Повторять" }] : []),
+    ...(canSend && addressingColleague ? [{ value: "now" as const, label: "Сейчас" }] : []),
+  ];
 
   const selectWho = (next: string) => {
     setWho(next);
-    if (next === "managers") {
-      setWhen(canManageTasks ? "date" : "repeat");
+    const toColleague = next !== "managers" && next !== "";
+    if (toColleague) {
+      if (when === "repeat") setWhen(canManageTasks ? "date" : "now");
       return;
     }
-    setWhen("now");
+    if (when === "now") setWhen(canManageTasks ? "date" : "repeat");
   };
 
   const persistSchedule = async (enabled: boolean) => {
@@ -188,7 +188,7 @@ export function DealWorkItems({
   };
 
   const submit = async () => {
-    if (addressingColleague) {
+    if (addressingColleague && when === "now") {
       if (!canSend || !who) return;
       const kind: ColleagueRequestKind = what === "TEXT" ? "CUSTOM" : what;
       if (kind === "CUSTOM" && !text.trim()) {
@@ -318,7 +318,13 @@ export function DealWorkItems({
   const doneRequests = requests.filter((item) => item.status === "DONE");
   const showForm = canAddressManagers || (canSend && recipients.length > 0);
   const submitLabel =
-    addressingColleague ? "Отправить" : when === "repeat" ? "Сохранить повтор" : timeDirty && !text.trim() && !dueDate ? "Сохранить время" : "Добавить";
+    addressingColleague && when === "now"
+      ? "Отправить"
+      : when === "repeat"
+        ? "Сохранить повтор"
+        : timeDirty && !text.trim() && !dueDate
+          ? "Сохранить время"
+          : "Добавить";
   const repeatSummary =
     saved?.nextAt && isStageReminderStage(currentStage) && saved.enabled
       ? `Следующее: ${formatReminderMoment(new Date(saved.nextAt), saved.timeZone)}, ${stageReminderTimeZoneLabel(saved.timeZone)}`

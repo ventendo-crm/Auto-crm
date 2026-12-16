@@ -55,7 +55,7 @@ function CalculatorContent() {
         />
       </TabsContent>
 
-      <TabsContent value="offer" className="mt-4">
+      <TabsContent value="offer" className="mt-4" forceMount>
         <CalculatorOfferWorkspace />
       </TabsContent>
     </Tabs>
