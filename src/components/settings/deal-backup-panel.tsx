@@ -1,25 +1,21 @@
 "use client";
 
 import { Download, Loader2, Upload } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { ApiRequestError } from "@/lib/api-client";
 
-function fileNameFromDisposition(header: string | null): string {
-  if (!header) return "deals-backup.zip";
-  const encoded = header.match(/filename\*=UTF-8''([^;]+)/i);
-  if (encoded?.[1]) {
-    try {
-      return decodeURIComponent(encoded[1]);
-    } catch {
-      return "deals-backup.zip";
-    }
-  }
-  const plain = header.match(/filename="([^"]+)"/i);
-  return plain?.[1] || "deals-backup.zip";
+const BACKUP_READY_COOKIE = "deal-backup-ready";
+
+function hasBackupReadyCookie(): boolean {
+  return document.cookie.split(";").some((part) => part.trim().startsWith(`${BACKUP_READY_COOKIE}=`));
+}
+
+function clearBackupReadyCookie(): void {
+  document.cookie = `${BACKUP_READY_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
 }
 
 export function DealBackupPanel() {
@@ -27,37 +23,47 @@ export function DealBackupPanel() {
   const [restoring, setRestoring] = useState(false);
   const [archive, setArchive] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const frameRef = useRef<HTMLIFrameElement>(null);
 
-  const download = async () => {
+  useEffect(() => clearBackupReadyCookie(), []);
+
+  const download = () => {
+    const frame = frameRef.current;
+    if (!frame) return;
+
+    clearBackupReadyCookie();
     setDownloading(true);
-    try {
-      const response = await fetch("/api/company/deal-backup", { credentials: "include" });
-      if (!response.ok) {
-        const json = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new ApiRequestError(json?.error || "Не удалось создать резервную копию", response.status);
-      }
+    toast.message("Архив собирается. Браузер сам начнёт сохранять файл — не закрывайте вкладку.");
 
-      const blob = await response.blob();
-      const fileName = fileNameFromDisposition(response.headers.get("Content-Disposition"));
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = fileName;
-      link.click();
-      URL.revokeObjectURL(url);
-
-      const missing = Number(response.headers.get("X-Backup-Missing") ?? "0");
-      const deals = response.headers.get("X-Backup-Deals") ?? "0";
-      if (missing > 0) {
-        toast.success(`Архив скачан: ${deals} сделок. Часть файлов на диске не найдена, они отмечены в backup.json`);
-      } else {
-        toast.success(`Архив скачан: ${deals} сделок`);
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Не удалось создать резервную копию");
-    } finally {
+    const stop = window.setInterval(() => {
+      if (!hasBackupReadyCookie()) return;
+      window.clearInterval(stop);
+      clearBackupReadyCookie();
       setDownloading(false);
-    }
+      toast.success("Архив готов, браузер сохраняет файл");
+    }, 500);
+
+    const onLoad = () => {
+      frame.removeEventListener("load", onLoad);
+      let message = "";
+      try {
+        const text = frame.contentDocument?.body?.innerText?.trim() ?? "";
+        if (!text) return;
+        const json = JSON.parse(text) as { error?: string; success?: boolean };
+        if (json.success === false || json.error) {
+          message = json.error || "Не удалось создать резервную копию";
+        }
+      } catch {
+        message = "Не удалось создать резервную копию";
+      }
+      if (!message) return;
+      window.clearInterval(stop);
+      setDownloading(false);
+      toast.error(message);
+    };
+
+    frame.addEventListener("load", onLoad);
+    frame.src = `/api/company/deal-backup?download=${Date.now()}`;
   };
 
   const restore = async () => {
@@ -112,10 +118,16 @@ export function DealBackupPanel() {
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="space-y-3">
-          <Button type="button" onClick={() => void download()} disabled={downloading || restoring}>
+          <Button type="button" onClick={download} disabled={downloading || restoring}>
             {downloading ? <Loader2 className="animate-spin" /> : <Download />}
             Скачать архив
           </Button>
+          {downloading ? (
+            <p className="text-sm text-muted-foreground">
+              Собираем архив. Когда он будет готов, браузер сам предложит сохранить файл. Вкладку не закрывайте.
+            </p>
+          ) : null}
+          <iframe ref={frameRef} title="Загрузка резервной копии" className="hidden" />
         </div>
 
         <div className="space-y-3 border-t pt-4">

@@ -6,7 +6,7 @@ import {
   buildDealBackupDocument,
 } from "@/lib/backup/deal-backup-document";
 import { readDealBackupArchive } from "@/lib/backup/read-deal-backup";
-import { createStoredZipStream, readStoredZip } from "@/lib/backup/zip-store";
+import { createStoredZipStream, readStoredZip, storedZipByteLength } from "@/lib/backup/zip-store";
 
 const files = new Map<string, Buffer>([
   ["/api/uploads/100-contract.pdf", Buffer.from("contract-bytes")],
@@ -220,9 +220,24 @@ describe("stored zip", () => {
       { name: "files/documents/doc1.pdf", size: pdf.length, open: () => Readable.from([pdf]) },
     ]);
 
-    const packed = await readStoredZip(await readStream(stream));
+    const packedBytes = await readStream(stream);
+    assert.equal(
+      packedBytes.length,
+      storedZipByteLength([
+        { name: "backup.json", size: json.length },
+        { name: "files/documents/doc1.pdf", size: pdf.length },
+      ]),
+    );
+    const packed = await readStoredZip(packedBytes);
     assert.deepEqual(packed.get("backup.json"), json);
     assert.deepEqual(packed.get("files/documents/doc1.pdf"), pdf);
+  });
+
+  it("counts utf-8 names in the zip length", async () => {
+    const body = Buffer.from("договор");
+    const name = "files/документы/договор.pdf";
+    const bytes = await zipBytes([{ name, body }]);
+    assert.equal(bytes.length, storedZipByteLength([{ name, size: body.length }]));
   });
 
   it("rejects a path that leaves the archive", () => {
