@@ -98,7 +98,7 @@ function ManagerPicker({
           if (!next) setQuery("");
         }}
       >
-        <DialogContent className="flex max-h-[min(32rem,90dvh)] flex-col gap-3 overflow-hidden p-4 sm:max-w-md">
+        <DialogContent className="left-4 right-4 top-[max(1rem,8dvh)] flex w-auto max-h-[min(32rem,calc(100dvh-8dvh-5.5rem))] translate-x-0 translate-y-0 flex-col gap-3 overflow-hidden p-4 sm:left-1/2 sm:right-auto sm:top-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:max-h-[min(32rem,85dvh)]">
           <DialogHeader className="pr-6">
             <DialogTitle>Менеджер</DialogTitle>
             <DialogDescription>Выберите, чью статистику показать на дашборде.</DialogDescription>
