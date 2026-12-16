@@ -7,16 +7,13 @@ import {
 } from "@/lib/services/client-account";
 import { getDeal } from "@/lib/services/deals";
 import { serialize } from "@/lib/serialize";
-import { createClientAccountSchema } from "@/lib/validators/client-account";
 
-export const POST = withAuth(async (request, { user, params }) => {
+export const POST = withAuth(async (_request, { user, params }) => {
   const deal = assertFound(await getDeal(params.id, user.companyId));
   assertAllowed(canManageClientAccount(user.role, user.id, deal));
 
-  const body = createClientAccountSchema.parse(await request.json());
-
   try {
-    const result = await createClientAccount(user, params.id, body);
+    const result = await createClientAccount(user, params.id);
     return created(serialize(result));
   } catch (err) {
     if (err instanceof Error) {
@@ -24,7 +21,7 @@ export const POST = withAuth(async (request, { user, params }) => {
         return error("К этой сделке уже привязан личный кабинет клиента", 409);
       }
       if (err.message === "EMAIL_EXISTS") {
-        return error("Email уже зарегистрирован", 409);
+        return error("Не удалось создать кабинет. Отвяжите старый кабинет и пригласите снова.", 409);
       }
       if (err.message === "CLIENT_ROLE_NOT_FOUND") {
         return error("Роль клиента не найдена в системе", 500);

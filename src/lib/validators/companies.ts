@@ -29,5 +29,5 @@ export const connectTelegramBotSchema = z.object({
 });
 
 export const connectMaxBotSchema = z.object({
-  token: z.string().trim().min(16).max(256),
+  token: z.string().trim().max(256).optional().default(""),
 });

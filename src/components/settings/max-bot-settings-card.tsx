@@ -36,7 +36,7 @@ export function MaxBotSettingsCard() {
   }, [load]);
 
   const handleConnect = async () => {
-    if (!token.trim()) {
+    if (!token.trim() && !settings?.connected) {
       toast.error("Вставьте токен бота из @MasterBot");
       return;
     }
@@ -47,9 +47,11 @@ export function MaxBotSettingsCard() {
       setSettings(updated);
       setToken("");
       toast.success(
-        updated.botUsername
-          ? `Бот @${updated.botUsername} привязан`
-          : "Бот MAX привязан и webhook установлен",
+        token.trim()
+          ? updated.botUsername
+            ? `Бот @${updated.botUsername} привязан`
+            : "Бот MAX привязан и webhook установлен"
+          : "Webhook MAX обновлён. Попросите клиента ещё раз открыть приглашение.",
       );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Не удалось привязать бота MAX");
@@ -126,7 +128,7 @@ export function MaxBotSettingsCard() {
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => void handleConnect()} disabled={saving}>
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plug className="mr-2 h-4 w-4" />}
-            Проверить и привязать
+            {settings?.connected && !token.trim() ? "Обновить webhook" : "Проверить и привязать"}
           </Button>
           {settings?.connected && (
             <Button variant="outline" onClick={() => void handleDisconnect()} disabled={saving}>

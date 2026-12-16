@@ -4,6 +4,7 @@ import {
   formatWelcomeMessage,
   sendTelegramMessageWithToken,
 } from "@/lib/telegram/bot";
+import { formatClientBoundMessage } from "@/lib/client-invite";
 import { linkClientByInviteToken } from "@/lib/services/client-account";
 
 interface TelegramUpdate {
@@ -98,9 +99,13 @@ export async function POST(
       );
 
       await send(
-        result.already
-          ? `✅ Аккаунт <b>${result.name}</b> уже привязан к этому Telegram.\nУведомления включены.`
-          : `✅ Аккаунт <b>${result.name}</b> привязан.\nУведомления по вашей сделке включены.`,
+        formatClientBoundMessage({
+          name: result.name,
+          already: result.already,
+          cabinetUrl: result.cabinetUrl,
+          messengerLabel: "Telegram",
+          html: true,
+        }),
       );
       return NextResponse.json({ ok: true });
     }

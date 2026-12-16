@@ -1,4 +1,5 @@
 import { randomBytes } from "crypto";
+import { buildCabinetLoginUrl, syntheticClientEmail } from "@/lib/client-invite";
 import { dealManagersInclude, enrichDealWithManagers } from "@/lib/deal-managers";
 import { hashPassword } from "@/lib/auth";
 import { getDocumentLabel, parseCustomFieldValues } from "@/lib/company-workspace/helpers";
@@ -55,6 +56,49 @@ export async function issueTelegramLinkToken(userId: string): Promise<{
   });
 
   return { token, expiresAt };
+}
+
+export async function ensureInviteToken(userId: string): Promise<{
+  token: string;
+  expiresAt: Date;
+}> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { telegramLinkToken: true, telegramLinkTokenExpiresAt: true },
+  });
+  const now = new Date();
+  if (
+    user?.telegramLinkToken &&
+    user.telegramLinkTokenExpiresAt &&
+    user.telegramLinkTokenExpiresAt > now
+  ) {
+    return { token: user.telegramLinkToken, expiresAt: user.telegramLinkTokenExpiresAt };
+  }
+  return issueTelegramLinkToken(userId);
+}
+
+export async function getClientCabinetLogin(params: {
+  dealId: string;
+  companyId: string;
+  refresh?: boolean;
+}): Promise<{ loginUrl: string; expiresAt: string }> {
+  const deal = await prisma.deal.findFirst({
+    where: { id: params.dealId, companyId: params.companyId },
+    select: { clientUserId: true },
+  });
+
+  if (!deal?.clientUserId) {
+    throw new Error("CLIENT_NOT_LINKED");
+  }
+
+  const issued = params.refresh
+    ? await issueTelegramLinkToken(deal.clientUserId)
+    : await ensureInviteToken(deal.clientUserId);
+
+  return {
+    loginUrl: buildCabinetLoginUrl(issued.token),
+    expiresAt: issued.expiresAt.toISOString(),
+  };
 }
 
 export async function getClientTelegramInvite(params: {
@@ -237,8 +281,13 @@ export async function getClientMaxInvite(params: {
 }
 
 export type ClientInviteLinkResult =
-  | { ok: true; name: string; already: boolean }
+  | { ok: true; name: string; already: boolean; cabinetUrl: string }
   | { ok: false; reason: "empty" | "invalid" | "expired" };
+
+async function cabinetUrlForUser(userId: string): Promise<string> {
+  const issued = await ensureInviteToken(userId);
+  return buildCabinetLoginUrl(issued.token);
+}
 
 export async function linkClientByInviteToken(params: {
   companyId: string;
@@ -274,7 +323,12 @@ export async function linkClientByInviteToken(params: {
       select: { id: true, name: true },
     });
     if (alreadyLinked) {
-      return { ok: true, name: alreadyLinked.name, already: true };
+      return {
+        ok: true,
+        name: alreadyLinked.name,
+        already: true,
+        cabinetUrl: await cabinetUrlForUser(alreadyLinked.id),
+      };
     }
     return { ok: false, reason: "invalid" };
   }
@@ -283,24 +337,45 @@ export async function linkClientByInviteToken(params: {
     return { ok: false, reason: "expired" };
   }
 
-  const telegramChatId =
-    params.messenger === "telegram" ? params.messengerUserId : user.telegramChatId;
-  const maxUserId = params.messenger === "max" ? params.messengerUserId : user.maxUserId;
-  const bothLinked = Boolean(telegramChatId?.trim()) && Boolean(maxUserId?.trim());
-
   await prisma.user.update({
     where: { id: user.id },
-    data: {
-      ...(params.messenger === "telegram"
+    data:
+      params.messenger === "telegram"
         ? { telegramChatId: params.messengerUserId }
-        : { maxUserId: params.messengerUserId }),
-      ...(bothLinked
-        ? { telegramLinkToken: null, telegramLinkTokenExpiresAt: null }
-        : {}),
+        : { maxUserId: params.messengerUserId },
+  });
+
+  return {
+    ok: true,
+    name: user.name,
+    already: false,
+    cabinetUrl: await cabinetUrlForUser(user.id),
+  };
+}
+
+export async function loginClientByCabinetToken(token: string) {
+  const linkToken = token.trim();
+  if (!linkToken) {
+    throw new Error("EMPTY_TOKEN");
+  }
+
+  const user = await prisma.user.findFirst({
+    where: { telegramLinkToken: linkToken },
+    include: {
+      role: true,
+      company: { select: { id: true, name: true, slug: true } },
     },
   });
 
-  return { ok: true, name: user.name, already: false };
+  if (!user || user.role.name !== "CLIENT") {
+    throw new Error("INVALID_TOKEN");
+  }
+
+  if (user.telegramLinkTokenExpiresAt && user.telegramLinkTokenExpiresAt < new Date()) {
+    throw new Error("EXPIRED_TOKEN");
+  }
+
+  return user;
 }
 
 const galleryMediaInclude = {
@@ -522,11 +597,7 @@ export async function getClientPortalDeal(clientUserId: string) {
   });
 }
 
-export async function createClientAccount(
-  actor: AuthUser,
-  dealId: string,
-  input: { name: string; email: string; password: string },
-) {
+export async function createClientAccount(actor: AuthUser, dealId: string) {
   const deal = await prisma.deal.findUnique({
     where: { id: dealId },
     select: { id: true, clientUserId: true, clientName: true, companyId: true },
@@ -547,7 +618,8 @@ export async function createClientAccount(
     throw new Error("CLIENT_ROLE_NOT_FOUND");
   }
 
-  const email = input.email.toLowerCase();
+  const name = deal.clientName.trim() || "Клиент";
+  const email = syntheticClientEmail(deal.id);
 
   const existing = await prisma.user.findUnique({
     where: { companyId_email: { companyId: deal.companyId, email } },
@@ -556,14 +628,14 @@ export async function createClientAccount(
     throw new Error("EMAIL_EXISTS");
   }
 
-  const passwordHash = await hashPassword(input.password);
+  const passwordHash = await hashPassword(randomBytes(24).toString("hex"));
   const linkToken = createTelegramLinkToken();
   const linkExpiresAt = new Date(Date.now() + TELEGRAM_LINK_TTL_MS);
 
   const user = await prisma.$transaction(async (tx) => {
     const created = await tx.user.create({
       data: {
-        name: input.name.trim(),
+        name,
         email,
         passwordHash,
         roleId: role.id,
@@ -588,7 +660,7 @@ export async function createClientAccount(
     entity: "User",
     entityId: user.id,
     action: "CREATE",
-    newValue: { email: user.email, role: "CLIENT", dealId },
+    newValue: { email: user.email, role: "CLIENT", dealId, invite: true },
   });
 
   let telegramInvite: Awaited<ReturnType<typeof getClientTelegramInvite>> | null = null;
@@ -611,7 +683,12 @@ export async function createClientAccount(
     maxInvite = null;
   }
 
-  return { clientUser: user, telegramInvite, maxInvite };
+  const cabinetLogin = {
+    loginUrl: buildCabinetLoginUrl(linkToken),
+    expiresAt: linkExpiresAt.toISOString(),
+  };
+
+  return { clientUser: user, telegramInvite, maxInvite, cabinetLogin };
 }
 
 export async function unlinkClientAccount(actor: AuthUser, dealId: string) {
