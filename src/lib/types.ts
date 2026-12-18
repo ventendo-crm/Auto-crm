@@ -446,7 +446,7 @@ export interface DashboardArrivalEvent {
   carLabel: string;
   vin: string;
   date: string;
-  kind: "customs";
+  kind: "customs" | "arrival";
   currentStage: DealStageType;
 }
 

@@ -16,7 +16,7 @@ export interface DashboardLayoutItem {
 }
 
 export const DASHBOARD_WIDGET_LABELS: Record<DashboardWidgetId, string> = {
-  arrival_calendar: "Календарь прибытий",
+  arrival_calendar: "Календарь",
   today_reminders: "Напоминания на сегодня",
   recent_deals: "Недавние сделки",
   manager_stats: "Статистика по менеджерам",
