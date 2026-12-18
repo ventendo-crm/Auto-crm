@@ -71,12 +71,8 @@ export function Header({ title, subtitle, search, onSearchChange }: HeaderProps)
           variant="ghost"
           size="icon"
           className="relative"
-          onClick={() => {
-            const phone =
-              window.matchMedia("(max-width: 767px)").matches ||
-              navigator.userAgent.includes("ImportCrmAndroid");
-            router.push(phone ? "/inbox" : "/settings");
-          }}
+          aria-label="Уведомления"
+          onClick={() => router.push("/inbox")}
         >
           <Bell className="h-4 w-4" />
           {unreadCount > 0 && (
