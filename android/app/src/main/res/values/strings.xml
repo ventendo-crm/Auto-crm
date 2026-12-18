@@ -6,6 +6,8 @@
     <string name="error_offline">Нет интернета. Показана сохранённая версия, если она есть.</string>
     <string name="retry">Повторить</string>
     <string name="choose_file">Выберите файл</string>
+    <string name="download_started">Файл сохраняется в «Загрузки»</string>
+    <string name="download_failed">Не удалось сохранить файл</string>
     <string name="widget_name">Сегодня</string>
     <string name="widget_description">Дела и даты таможни. Размер меняется: числа, список или список с кнопкой.</string>
     <string name="widget_heading">Сегодня</string>

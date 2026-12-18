@@ -240,6 +240,57 @@ export type ClientInviteLinkResult =
   | { ok: true; name: string; already: boolean }
   | { ok: false; reason: "empty" | "invalid" | "expired" };
 
+export async function getStaffMessengerInvites(userId: string): Promise<{
+  telegramInvite: { inviteUrl: string } | null;
+  maxInvite: { inviteUrl: string } | null;
+}> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      telegramLinkToken: true,
+      telegramLinkTokenExpiresAt: true,
+      company: {
+        select: {
+          telegramBotUsername: true,
+          telegramBotToken: true,
+          maxBotUsername: true,
+          maxBotToken: true,
+        },
+      },
+    },
+  });
+
+  if (!user) {
+    throw new Error("NOT_FOUND");
+  }
+
+  const now = new Date();
+  const tokenValid =
+    Boolean(user.telegramLinkToken) &&
+    Boolean(user.telegramLinkTokenExpiresAt && user.telegramLinkTokenExpiresAt > now);
+  const issued = tokenValid
+    ? {
+        token: user.telegramLinkToken!,
+        expiresAt: user.telegramLinkTokenExpiresAt!,
+      }
+    : await issueTelegramLinkToken(user.id);
+
+  const telegramUsername = user.company.telegramBotUsername?.trim();
+  const maxUsername = user.company.maxBotUsername?.trim();
+
+  return {
+    telegramInvite:
+      telegramUsername && user.company.telegramBotToken
+        ? { inviteUrl: buildTelegramInviteUrl(telegramUsername, issued.token) }
+        : null,
+    maxInvite:
+      maxUsername && user.company.maxBotToken
+        ? { inviteUrl: buildMaxInviteUrl(maxUsername, issued.token) }
+        : null,
+  };
+}
+
 export async function linkClientByInviteToken(params: {
   companyId: string;
   linkToken: string;

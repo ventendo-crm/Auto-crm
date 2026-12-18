@@ -3,6 +3,7 @@
 import { Loader2, Plus, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { CopyStaffMessengerInvite } from "@/components/settings/copy-staff-messenger-invite";
 import { DeleteUserDialog } from "@/components/settings/delete-user-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,20 @@ const CREATABLE_ROLES = ["ADMIN", "MANAGER", "VIEWER"] as const;
 
 type CreatableRole = (typeof CREATABLE_ROLES)[number];
 
+const ROLE_FILTERS = [
+  { id: "all", label: "Все" },
+  { id: "managers", label: "Менеджеры" },
+  { id: "clients", label: "Клиенты" },
+] as const;
+
+type RoleFilter = (typeof ROLE_FILTERS)[number]["id"];
+
+function matchesRoleFilter(roleName: string, filter: RoleFilter): boolean {
+  if (filter === "managers") return roleName === "MANAGER";
+  if (filter === "clients") return roleName === "CLIENT";
+  return true;
+}
+
 function roleLabel(name: string): string {
   return ROLE_LABELS[name] ?? name;
 }
@@ -51,6 +66,7 @@ export function UsersPanel() {
     password: "",
     role: "MANAGER" as CreatableRole,
   });
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -90,13 +106,17 @@ export function UsersPanel() {
     }
   };
 
+  const visibleUsers = users.filter((user) => matchesRoleFilter(user.role.name, roleFilter));
+
   return (
     <Card className="border-0 shadow-card">
       <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
         <div>
           <CardTitle className="text-base">Пользователи</CardTitle>
           <CardDescription className="mt-1">
-            Все учётные записи системы: администраторы, менеджеры, наблюдатели и клиенты
+            Все учётные записи системы: администраторы, менеджеры, наблюдатели и клиенты.
+            Кнопки MAX и Telegram копируют ссылку для этого сотрудника — отправьте её ему, он
+            нажмёт Start. Метка «привязан» стоит у мессенджера, который он уже подключил.
           </CardDescription>
         </div>
 
@@ -191,6 +211,20 @@ export function UsersPanel() {
       </CardHeader>
 
       <CardContent className="space-y-4">
+        <div className="flex flex-wrap gap-2">
+          {ROLE_FILTERS.map((filter) => (
+            <Button
+              key={filter.id}
+              type="button"
+              size="sm"
+              variant={roleFilter === filter.id ? "brand" : "outline"}
+              onClick={() => setRoleFilter(filter.id)}
+            >
+              {filter.label}
+            </Button>
+          ))}
+        </div>
+
         {loading ? (
           <div className="space-y-3">
             {Array.from({ length: 4 }).map((_, index) => (
@@ -201,7 +235,7 @@ export function UsersPanel() {
           <p className="text-sm text-muted-foreground">Пользователей пока нет</p>
         ) : (
           <div className="space-y-2">
-            {users.map((user) => (
+            {visibleUsers.map((user) => (
               <div
                 key={user.id}
                 className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"
@@ -225,26 +259,48 @@ export function UsersPanel() {
                   )}
                 </div>
 
-                <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
+                <div className="flex w-full flex-wrap items-start gap-2 sm:flex-1">
+                  {user.role.name !== "CLIENT" ? (
+                    <CopyStaffMessengerInvite
+                      userId={user.id}
+                      userName={user.name}
+                      telegramLinked={Boolean(user.telegramChatId)}
+                      maxLinked={Boolean(user.maxUserId)}
+                    />
+                  ) : null}
                   {user.role.name === "MANAGER" && (
-                    <div className="text-sm text-muted-foreground sm:text-right">
-                      <p className="font-medium text-foreground">
-                        {user._count?.deals ?? 0}
-                      </p>
-                      <p className="text-xs">привязанных сделок</p>
-                    </div>
+                    <p className="flex min-h-9 min-w-[7.5rem] flex-1 items-center justify-center text-center text-sm leading-tight text-muted-foreground">
+                      <span>
+                        <span className="font-medium text-foreground">
+                          {user._count?.deals ?? 0}
+                        </span>{" "}
+                        привязанных сделок
+                      </span>
+                    </p>
                   )}
-
-                  <DeleteUserDialog
-                    userId={user.id}
-                    userName={user.name}
-                    dealsCount={user.role.name === "MANAGER" ? user._count?.deals ?? 0 : 0}
-                    isSelf={user.id === currentUser?.id}
-                    onDeleted={load}
-                  />
+                  <div
+                    className={`min-w-[7.5rem] [&_button]:w-full ${user.role.name === "CLIENT" ? "" : "flex-1"}`}
+                  >
+                    <DeleteUserDialog
+                      userId={user.id}
+                      userName={user.name}
+                      dealsCount={user.role.name === "MANAGER" ? user._count?.deals ?? 0 : 0}
+                      isSelf={user.id === currentUser?.id}
+                      onDeleted={load}
+                    />
+                  </div>
                 </div>
               </div>
             ))}
+            {visibleUsers.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                {roleFilter === "managers"
+                  ? "Менеджеров пока нет"
+                  : roleFilter === "clients"
+                    ? "Клиентов пока нет"
+                    : "Пользователей пока нет"}
+              </p>
+            )}
           </div>
         )}
       </CardContent>

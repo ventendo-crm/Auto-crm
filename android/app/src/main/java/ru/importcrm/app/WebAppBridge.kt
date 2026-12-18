@@ -43,6 +43,13 @@ class WebAppBridge(
         onTasksChanged()
     }
 
+    var onDataDownload: ((String) -> Unit)? = null
+
+    @JavascriptInterface
+    fun saveDataDownload(dataUrl: String) {
+        onDataDownload?.invoke(dataUrl)
+    }
+
     @JavascriptInterface
     fun setPullToRefreshEnabled(enabled: Boolean) {
         if (pullToRefreshEnabled == enabled) {

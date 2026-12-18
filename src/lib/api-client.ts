@@ -152,6 +152,11 @@ export const api = {
         method: "PATCH",
         body: JSON.stringify({ currentPassword, newPassword }),
       }),
+    deleteAccount: (password: string) =>
+      request<{ message: string }>("/api/auth/delete-account", {
+        method: "POST",
+        body: JSON.stringify({ password }),
+      }),
     requestPasswordReset: (email: string, companySlug?: string) =>
       request<{ message: string }>("/api/auth/password-reset/request", {
         method: "POST",
@@ -1254,6 +1259,11 @@ export const api = {
         throw new Error(json.error ?? "Delete failed");
       }
     },
+    messengerInvite: (id: string) =>
+      request<{
+        telegramInvite: { inviteUrl: string } | null;
+        maxInvite: { inviteUrl: string } | null;
+      }>(`/api/users/${id}/messenger-invite`),
   },
 
   roles: {

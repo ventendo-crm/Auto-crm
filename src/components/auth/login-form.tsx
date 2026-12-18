@@ -87,6 +87,13 @@ export function LoginForm() {
               >
                 О продукте
               </Link>
+              <span className="px-2">·</span>
+              <Link
+                href="/privacy"
+                className="underline-offset-4 hover:text-brand hover:underline"
+              >
+                Конфиденциальность
+              </Link>
             </p>
           </form>
         </CardContent>

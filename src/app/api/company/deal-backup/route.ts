@@ -27,10 +27,13 @@ export const GET = withAuth(async (_request, { user }) => {
   const headers = new Headers({
     "Content-Type": "application/zip",
     "Content-Disposition": uploadContentDisposition(backup.fileName, true),
+    "Content-Length": String(backup.byteLength),
     "Cache-Control": "no-store",
+    "X-Accel-Buffering": "no",
     "X-Backup-Deals": String(backup.document.counts.deals),
     "X-Backup-Files": String(backup.document.counts.files),
     "X-Backup-Missing": String(backup.document.counts.missingFiles),
+    "Set-Cookie": "deal-backup-ready=1; Path=/; Max-Age=120; SameSite=Lax",
   });
 
   return new NextResponse(Readable.toWeb(backup.stream) as ReadableStream, {

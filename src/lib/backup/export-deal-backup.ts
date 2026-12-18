@@ -12,7 +12,7 @@ import {
   ResolveBackupFile,
   buildDealBackupDocument,
 } from "@/lib/backup/deal-backup-document";
-import { ZIP32_LIMIT, ZipEntrySource, createStoredZipStream } from "@/lib/backup/zip-store";
+import { ZIP32_LIMIT, ZipEntrySource, createStoredZipStream, storedZipByteLength } from "@/lib/backup/zip-store";
 
 const userSelect = { select: { id: true, name: true, email: true } } as const;
 
@@ -21,7 +21,7 @@ const mediaInclude = { include: { uploadedBy: userSelect } } as const;
 export async function createCompanyDealBackup(
   companyId: string,
   exportedAt = new Date(),
-): Promise<{ fileName: string; document: DealBackupDocument; stream: Readable }> {
+): Promise<{ fileName: string; document: DealBackupDocument; stream: Readable; byteLength: number }> {
   const company = await prisma.company.findUnique({
     where: { id: companyId },
     select: { id: true, name: true },
@@ -142,6 +142,7 @@ export async function createCompanyDealBackup(
   return {
     fileName: `deals-backup-${day}.zip`,
     document,
+    byteLength: storedZipByteLength(entries),
     stream: createStoredZipStream(entries, exportedAt),
   };
 }
