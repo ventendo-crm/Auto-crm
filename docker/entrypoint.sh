@@ -66,6 +66,12 @@ if [ -f ./prisma/ensure-catalog-trim-media.sql ]; then
     || echo "[auto-crm] Catalog trim media ensure failed — continuing"
 fi
 
+echo "[auto-crm] Ensuring deal archive column..."
+if [ -f ./prisma/ensure-deal-archive.sql ]; then
+  run_as_nextjs npx prisma db execute --file ./prisma/ensure-deal-archive.sql --schema ./prisma/schema.prisma \
+    || echo "[auto-crm] Deal archive ensure failed — continuing"
+fi
+
 echo "[auto-crm] Applying database schema..."
 if command -v npx >/dev/null 2>&1; then
   # Non-interactive: do not hang/fail the whole container on drift prompts.
