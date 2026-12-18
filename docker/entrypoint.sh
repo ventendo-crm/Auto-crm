@@ -67,9 +67,9 @@ if [ -f ./prisma/ensure-catalog-trim-media.sql ]; then
 fi
 
 echo "[auto-crm] Ensuring deal archive column..."
-if [ -f ./prisma/ensure-deal-archive.sql ]; then
-  run_as_nextjs npx prisma db execute --file ./prisma/ensure-deal-archive.sql --schema ./prisma/schema.prisma \
-    || echo "[auto-crm] Deal archive ensure failed — continuing"
+if [ -f ./scripts/ensure-deal-archive.cjs ]; then
+  run_as_nextjs node ./scripts/ensure-deal-archive.cjs \
+    || echo "[auto-crm] Deal archive column ensure failed — app will retry on the first deal query"
 fi
 
 echo "[auto-crm] Applying database schema..."

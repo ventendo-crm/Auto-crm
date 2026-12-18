@@ -2,12 +2,17 @@ import "server-only";
 import { PrismaClient } from "@prisma/client";
 
 // Увеличивайте при изменении prisma/schema.prisma, чтобы dev-сервер подхватил новый клиент.
-const PRISMA_SCHEMA_VERSION = 17;
+const PRISMA_SCHEMA_VERSION = 18;
 
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
   prismaSchemaVersion?: number;
 };
+
+const DEAL_ARCHIVE_SQL = [
+  `ALTER TABLE "deals" ADD COLUMN IF NOT EXISTS "archivedAt" TIMESTAMP(3)`,
+  `CREATE INDEX IF NOT EXISTS "deals_companyId_archivedAt_idx" ON "deals"("companyId", "archivedAt")`,
+];
 
 const STAGE_REMINDER_COLUMN_SQL = [
   `ALTER TABLE "deals" ADD COLUMN IF NOT EXISTS "stageReminderEnabled" BOOLEAN NOT NULL DEFAULT false`,
@@ -32,6 +37,24 @@ const MAX_BOT_COLUMN_SQL = [
   `ALTER TABLE "companies" ADD COLUMN IF NOT EXISTS "maxConnectedAt" TIMESTAMP(3)`,
   `ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "maxUserId" TEXT`,
 ];
+
+function ensureDealArchiveColumn(client: PrismaClient): Promise<void> {
+  const state = globalForPrisma as typeof globalForPrisma & {
+    dealArchiveColumn?: Promise<void>;
+  };
+  if (!state.dealArchiveColumn) {
+    state.dealArchiveColumn = (async () => {
+      for (const sql of DEAL_ARCHIVE_SQL) {
+        await client.$executeRawUnsafe(sql);
+      }
+    })().catch((error) => {
+      state.dealArchiveColumn = undefined;
+      console.error("[auto-crm] failed to add deal archive column:", error);
+      throw error;
+    });
+  }
+  return state.dealArchiveColumn;
+}
 
 function ensureStageReminderColumns(client: PrismaClient): Promise<void> {
   const state = globalForPrisma as typeof globalForPrisma & {
@@ -169,6 +192,7 @@ function createPrismaClient() {
     query: {
       deal: {
         async $allOperations({ args, query }) {
+          await ensureDealArchiveColumn(base);
           await ensureStageReminderColumns(base);
           return query(args);
         },
