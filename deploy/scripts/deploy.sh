@@ -18,6 +18,14 @@ fi
 
 echo "==> Версия кода: $(git log -1 --oneline)"
 
+if [ "${CHECK_UI:-}" = "1" ]; then
+  echo "==> Чеклист кнопок и разделов (${UI_CHECK_URL:-http://127.0.0.1:3000})"
+  npx tsx scripts/check-ui-checklist.ts
+else
+  echo "==> Чеклист интерфейса на этой машине не запускается: сайт новой версии ещё не собран."
+  echo "    Его прогоняют до выкладки, пока эта версия открыта: npm run check:ui"
+fi
+
 BUILD_ARGS=()
 if [ "${FORCE_REBUILD:-}" = "1" ]; then
   echo "==> Принудительная пересборка (FORCE_REBUILD=1)..."
