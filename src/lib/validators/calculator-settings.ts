@@ -33,6 +33,7 @@ export const calculatorPresetSchema = z.object({
   deliveryUsd: z.string().max(32),
   escortRub: z.string().max(32),
   kyrgyzstanCustomsCleared: z.boolean().optional(),
+  /** Старые шаблоны. На расчёт не влияет: утильсбор всегда по коэффициентам 2027 года. */
   recyclingFee2027: z.boolean().optional(),
   rates: exchangeRatesSchema.optional(),
 });

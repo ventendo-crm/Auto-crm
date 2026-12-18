@@ -106,7 +106,15 @@ export const EXCISE_BRACKETS: Array<{ maxHp: number; ratePerHp: number }> = [
   { maxHp: Infinity, ratePerHp: 1829 },
 ];
 
-export const VAT_RATE = 0.2;
+/** НДС с 01.01.2026, п. 3 ст. 164 НК РФ (ФЗ от 28.11.2025 № 425-ФЗ). */
+export const VAT_RATE = 0.22;
+
+export function vatBasisNote(n1g: boolean, customsPrice: boolean): string {
+  const percent = `${Math.round(VAT_RATE * 100)}%`;
+  const price = customsPrice ? "стоимость для таможни" : "стоимость";
+  if (n1g) return `${percent} от (${price} + пошлина), без акциза`;
+  return `${percent} от (${price} + пошлина + акциз)`;
+}
 
 /** Базовая ставка для легковых (категория M1), руб. */
 export const RECYCLING_BASE_PASSENGER = 20_000;
@@ -118,19 +126,13 @@ export const RECYCLING_BASE_PASSENGER = 20_000;
 export const RECYCLING_BASE_COMMERCIAL = 150_000;
 
 /**
- * Коэффициенты утильсбора N1 по полной массе (ПП 1291).
+ * Коэффициенты утильсбора N1 по полной массе, графа 2027 (ПП 1291, ред. № 1713).
  * Сумма = RECYCLING_BASE_COMMERCIAL × коэффициент. Льготы физлица нет.
  */
-export const N1G_RECYCLING_COEFFS = {
-  "2026": [
-    { maxKg: 2500, young: 6.13, old: 8.91 },
-    { maxKg: N1G_MAX_GVW_KG, young: 6.6, old: 9.61 },
-  ],
-  "2027": [
-    { maxKg: 2500, young: 6.74, old: 9.8 },
-    { maxKg: N1G_MAX_GVW_KG, young: 7.26, old: 10.57 },
-  ],
-} as const;
+export const N1G_RECYCLING_COEFFS = [
+  { maxKg: 2500, young: 6.74, old: 9.8 },
+  { maxKg: N1G_MAX_GVW_KG, young: 7.26, old: 10.57 },
+] as const;
 
 /** Порог льготного УС для физлица: мощность ДВС не выше 160 л.с. (117,68 кВт). */
 export const PREFERENTIAL_MAX_HP_ICE = 160;

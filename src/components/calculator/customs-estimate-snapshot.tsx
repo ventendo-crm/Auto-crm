@@ -6,7 +6,7 @@ import type {
   CustomsCalculatorInput,
   CustomsCalculatorResult,
 } from "@/lib/customs-calculator";
-import { exchangeRateDecimals } from "@/lib/customs-calculator";
+import { exchangeRateDecimals, vatBasisNote } from "@/lib/customs-calculator";
 
 function formatForeignNote(amount: number, code: "CNY" | "KRW" | "USD"): string | undefined {
   if (!Number.isFinite(amount) || amount <= 0) return undefined;
@@ -234,15 +234,7 @@ export function CustomsEstimateSnapshot({
             <ResultRow
               label="НДС"
               value={result.vat}
-              note={
-                input.vehicleCategory === "n1g"
-                  ? result.customsPriceRub != null
-                    ? "20% от (стоимость для таможни + пошлина), без акциза"
-                    : "20% от (стоимость + пошлина), без акциза"
-                  : result.customsPriceRub != null
-                    ? "20% от (стоимость для таможни + пошлина + акциз)"
-                    : "20% от (стоимость + пошлина + акциз)"
-              }
+              note={vatBasisNote(input.vehicleCategory === "n1g", result.customsPriceRub != null)}
             />
           </>
         )}
