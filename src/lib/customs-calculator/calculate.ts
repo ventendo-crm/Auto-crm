@@ -79,8 +79,8 @@ export interface CustomsCalculatorInput {
    */
   kyrgyzstanCustomsCleared?: boolean;
   /**
-   * Год коэффициентов утильсбора. Без поля и при «2026» — действующие ставки 2026 года.
-   * «2027» — графа 2027 перечня к ПП РФ № 1291 (ред. ПП № 1713). Льгота физлица не меняется.
+   * Оставлено для старых сохранённых расчётов. На сумму не влияет:
+   * утильсбор всегда считается по коэффициентам 2027 года.
    */
   recyclingFeeYear?: RecyclingFeeYear;
   /**
@@ -351,7 +351,7 @@ function calcCustomsDuty(input: {
 type PowerVolumeCell = number;
 type IceCoeffRow = { maxKw: number; coeffs: [PowerVolumeCell, PowerVolumeCell][] };
 
-/** Коммерческий УС 2027, база 20 000 ₽. Суммы из графы «2027» ПП № 1291 (ред. № 1713). */
+/** Коммерческий УС, база 20 000 ₽. Коэффициенты графы «2027» ПП № 1291 (ред. № 1713). */
 const COMMERCIAL_ICE_ROWS_2027: IceCoeffRow[] = [
   {
     maxKw: 117.68,
@@ -501,195 +501,32 @@ function iceVolumeIndex(volumeCc: number): number {
   return volumeCc <= 1000 ? 0 : volumeCc <= 2000 ? 1 : volumeCc <= 3000 ? 2 : volumeCc <= 3500 ? 3 : 4;
 }
 
-function pickCommercialIceCoeff(
-  powerKw: number,
-  volumeCc: number,
-  young: boolean,
-  year: RecyclingFeeYear = "2026",
-): number {
-  if (year === "2027") {
-    const row = COMMERCIAL_ICE_ROWS_2027.find((item) => powerKw <= item.maxKw)!;
-    const pair = row.coeffs[iceVolumeIndex(volumeCc)];
-    return young ? pair[0] : pair[1];
-  }
-  const volumeIndex = iceVolumeIndex(volumeCc);
-
-  const rows: IceCoeffRow[] = [
-    {
-      maxKw: 117.68,
-      coeffs: [
-        [14.88, 27.6],
-        [40.04, 70.44],
-        [112.52, 170.36],
-        [129.2, 197.81],
-        [164.53, 219.48],
-      ],
-    },
-    {
-      maxKw: 139.75,
-      coeffs: [
-        [15.36, 28.43],
-        [45, 74.64],
-        [115.34, 172.8],
-        [131.76, 200.04],
-        [167.28, 222.84],
-      ],
-    },
-    {
-      maxKw: 161.81,
-      coeffs: [
-        [15.84, 29.28],
-        [47.64, 79.2],
-        [118.2, 175.08],
-        [134.4, 202.2],
-        [170.16, 226.2],
-      ],
-    },
-    {
-      maxKw: 183.88,
-      coeffs: [
-        [16.2, 30.12],
-        [50.52, 83.88],
-        [120.12, 177.6],
-        [137.16, 204.36],
-        [173.04, 231.36],
-      ],
-    },
-    {
-      maxKw: 205.94,
-      coeffs: [
-        [17.28, 30.12],
-        [57.12, 91.92],
-        [126.0, 183.0],
-        [140.52, 207.24],
-        [176.52, 236.64],
-      ],
-    },
-    {
-      maxKw: 228.0,
-      coeffs: [
-        [17.28, 30.12],
-        [64.56, 100.56],
-        [131.04, 188.52],
-        [144.0, 212.4],
-        [180, 249.6],
-      ],
-    },
-    {
-      maxKw: 250.07,
-      coeffs: [
-        [17.28, 30.12],
-        [72.96, 110.16],
-        [136.32, 193.68],
-        [151.92, 217.8],
-        [186.36, 263.4],
-      ],
-    },
-    {
-      maxKw: 272.13,
-      coeffs: [
-        [17.28, 30.12],
-        [83.16, 120.6],
-        [141.72, 199.08],
-        [160.32, 224.28],
-        [192.88, 277.92],
-      ],
-    },
-    {
-      maxKw: 294.2,
-      coeffs: [
-        [17.28, 30.12],
-        [94.8, 132.0],
-        [147.48, 204.72],
-        [169.2, 231],
-        [199.68, 293.16],
-      ],
-    },
-    {
-      maxKw: 316.26,
-      coeffs: [
-        [17.28, 30.12],
-        [108, 144.6],
-        [153.36, 210.48],
-        [178.44, 237.96],
-        [206.64, 309.36],
-      ],
-    },
-    {
-      maxKw: 338.33,
-      coeffs: [
-        [17.28, 30.12],
-        [123.24, 158.4],
-        [159.48, 216.36],
-        [188.28, 245.04],
-        [213.84, 326.4],
-      ],
-    },
-    {
-      maxKw: 367.75,
-      coeffs: [
-        [17.28, 30.12],
-        [140.4, 173.4],
-        [165.84, 222.36],
-        [198.6, 252.48],
-        [221.28, 344.28],
-      ],
-    },
-    {
-      maxKw: Infinity,
-      coeffs: [
-        [17.28, 30.12],
-        [160.08, 189.84],
-        [172.44, 228.6],
-        [209.52, 260.04],
-        // В таблице ncimport для >3500 / >367.75 указано 219,48 (вероятно опечатка).
-        [229.08, 219.48],
-      ],
-    },
-  ];
-
-  const row = rows.find((item) => powerKw <= item.maxKw)!;
-  const pair = row.coeffs[volumeIndex];
+function pickCommercialIceCoeff(powerKw: number, volumeCc: number, young: boolean): number {
+  const row = COMMERCIAL_ICE_ROWS_2027.find((item) => powerKw <= item.maxKw)!;
+  const pair = row.coeffs[iceVolumeIndex(volumeCc)];
   return young ? pair[0] : pair[1];
 }
 
-function pickCommercialEvCoeff(
-  powerKw: number,
-  young: boolean,
-  year: RecyclingFeeYear = "2026",
-): number {
-  const rows =
-    year === "2027"
-      ? COMMERCIAL_EV_ROWS_2027
-      : ([
-    { maxKw: 58.84, young: 40.04, old: 70.44 },
-    { maxKw: 73.55, young: 49.56, old: 82.08 },
-    { maxKw: 95.61, young: 65.88, old: 95.64 },
-    { maxKw: 117.68, young: 78.0, old: 111.36 },
-    { maxKw: 139.75, young: 92.4, old: 129.72 },
-    { maxKw: 161.81, young: 109.68, old: 151.2 },
-    { maxKw: 183.88, young: 129.96, old: 176.16 },
-    { maxKw: 205.94, young: 153.96, old: 205.2 },
-    { maxKw: Infinity, young: 182.4, old: 239.04 },
-  ] as const);
-  const row = rows.find((item) => powerKw <= item.maxKw)!;
+function pickCommercialEvCoeff(powerKw: number, young: boolean): number {
+  const row = COMMERCIAL_EV_ROWS_2027.find((item) => powerKw <= item.maxKw)!;
   return young ? row.young : row.old;
 }
+
 
 function calcN1gRecyclingFee(input: {
   age: CarAge;
   gvwKg: number;
-  year: RecyclingFeeYear;
 }): { fee: number; note: string } {
-  const { age, gvwKg, year } = input;
+  const { age, gvwKg } = input;
   const young = isYoungerThan3(age);
-  const bands = N1G_RECYCLING_COEFFS[year];
-  const band = bands.find((item) => gvwKg <= item.maxKg) ?? bands[bands.length - 1];
+  const band =
+    N1G_RECYCLING_COEFFS.find((item) => gvwKg <= item.maxKg) ??
+    N1G_RECYCLING_COEFFS[N1G_RECYCLING_COEFFS.length - 1];
   const coeff = young ? band.young : band.old;
   const massLabel = band.maxKg <= 2500 ? "до 2,5 т" : "2,5–3,5 т";
   return {
     fee: RECYCLING_BASE_COMMERCIAL * coeff,
-    note: `УС N1G ${year}, ${massLabel}: ${RECYCLING_BASE_COMMERCIAL.toLocaleString("ru-RU")} × ${coeff}`,
+    note: `УС N1G 2027, ${massLabel}: ${RECYCLING_BASE_COMMERCIAL.toLocaleString("ru-RU")} × ${coeff}`,
   };
 }
 
@@ -701,15 +538,14 @@ function calcRecyclingFee(input: {
   powerHp: number;
   volumeCc: number;
   gvwKg?: number;
-  year: RecyclingFeeYear;
 }): { fee: number; note: string } {
-  const { vehicleCategory, importer, age, engine, powerHp, volumeCc, gvwKg, year } = input;
+  const { vehicleCategory, importer, age, engine, powerHp, volumeCc, gvwKg } = input;
   const powerKw = hpToKw(powerHp);
   const young = isYoungerThan3(age);
   const personal = importer === "personal";
 
   if (vehicleCategory === "n1g") {
-    return calcN1gRecyclingFee({ age, gvwKg: gvwKg as number, year });
+    return calcN1gRecyclingFee({ age, gvwKg: gvwKg as number });
   }
 
   // Льготный УС для физлица (личное пользование): база 20 000 × 0.17/0.26.
@@ -720,14 +556,14 @@ function calcRecyclingFee(input: {
         const k = young ? 0.17 : 0.26;
         return {
           fee: RECYCLING_BASE_PASSENGER * k,
-          note: `Льготный УС ${year}: ${RECYCLING_BASE_PASSENGER.toLocaleString("ru-RU")} × ${k}`,
+          note: `Льготный УС 2027: ${RECYCLING_BASE_PASSENGER.toLocaleString("ru-RU")} × ${k}`,
         };
       }
     } else if (volumeCc <= PREFERENTIAL_MAX_VOLUME_CC && powerHp <= PREFERENTIAL_MAX_HP_ICE) {
       const k = young ? 0.17 : 0.26;
       return {
         fee: RECYCLING_BASE_PASSENGER * k,
-        note: `Льготный УС ${year}: ${RECYCLING_BASE_PASSENGER.toLocaleString("ru-RU")} × ${k}`,
+        note: `Льготный УС 2027: ${RECYCLING_BASE_PASSENGER.toLocaleString("ru-RU")} × ${k}`,
       };
     }
   }
@@ -736,12 +572,12 @@ function calcRecyclingFee(input: {
   // база тоже 20 000 руб. (150 000 — для грузовых/автобусов, не для M1).
   const coeff =
     engine === "electric"
-      ? pickCommercialEvCoeff(powerKw, young, year)
-      : pickCommercialIceCoeff(powerKw, volumeCc, young, year);
+      ? pickCommercialEvCoeff(powerKw, young)
+      : pickCommercialIceCoeff(powerKw, volumeCc, young);
 
   return {
     fee: RECYCLING_BASE_PASSENGER * coeff,
-    note: `Коммерческий УС ${year}: ${RECYCLING_BASE_PASSENGER.toLocaleString("ru-RU")} × ${coeff}`,
+    note: `Коммерческий УС 2027: ${RECYCLING_BASE_PASSENGER.toLocaleString("ru-RU")} × ${coeff}`,
   };
 }
 
@@ -810,7 +646,6 @@ export function calculateCustoms(input: CustomsCalculatorInput): CustomsCalculat
   const excise = !isN1g && paysVat ? calcExcise(input.powerHp) : 0;
   const vat = paysVat ? (customsBaseRub + customsDuty + excise) * VAT_RATE : 0;
 
-  const recyclingFeeYear: RecyclingFeeYear = input.recyclingFeeYear === "2027" ? "2027" : "2026";
   const { fee: recyclingFee, note: recyclingNote } = calcRecyclingFee({
     vehicleCategory,
     importer: input.importer,
@@ -819,7 +654,6 @@ export function calculateCustoms(input: CustomsCalculatorInput): CustomsCalculat
     powerHp: input.powerHp,
     volumeCc: input.engine === "electric" ? 0 : input.volumeCc,
     gvwKg: isN1g ? gvwKg : undefined,
-    year: recyclingFeeYear,
   });
 
   const totalCustoms = isKyrgyzstan

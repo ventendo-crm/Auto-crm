@@ -89,6 +89,7 @@ import {
   exchangeRateDecimals,
   roundExchangeRate,
   roundExchangeRates,
+  vatBasisNote,
   buildOriginOptions,
   defaultInputCurrencyForOrigin,
   type CalculatorExpenseItem,
@@ -131,8 +132,6 @@ type CalculatorPersistedState = {
   escortRub: string;
   /** Киргизия: автомобиль растаможен (пошлина не считается) */
   kyrgyzstanCustomsCleared: boolean;
-  /** Утильсбор по коэффициентам 2027 года. Выключено — ставки 2026. */
-  recyclingFee2027: boolean;
   rates: ExchangeRates;
   ratesUpdatedAt: string | null;
   submitted: boolean;
@@ -169,7 +168,6 @@ const DEFAULT_STATE: CalculatorPersistedState = {
   deliveryUsd: String(KAZAKHSTAN_DELIVERY_USD),
   escortRub: String(DEFAULT_ESCORT_RUB),
   kyrgyzstanCustomsCleared: true,
-  recyclingFee2027: false,
   rates: DEFAULT_EXCHANGE_RATES,
   ratesUpdatedAt: null,
   submitted: false,
@@ -287,7 +285,6 @@ function loadPersistedState(): CalculatorPersistedState {
         typeof parsed.kyrgyzstanCustomsCleared === "boolean"
           ? parsed.kyrgyzstanCustomsCleared
           : DEFAULT_STATE.kyrgyzstanCustomsCleared,
-      recyclingFee2027: parsed.recyclingFee2027 === true,
       rates,
       ratesUpdatedAt:
         typeof parsed.ratesUpdatedAt === "string" ? parsed.ratesUpdatedAt : DEFAULT_STATE.ratesUpdatedAt,
@@ -390,9 +387,6 @@ function loadUserPresets(): UserPreset[] {
             typeof item.kyrgyzstanCustomsCleared === "boolean"
               ? item.kyrgyzstanCustomsCleared
               : DEFAULT_STATE.kyrgyzstanCustomsCleared,
-          ...(typeof item.recyclingFee2027 === "boolean"
-            ? { recyclingFee2027: item.recyclingFee2027 }
-            : {}),
         } satisfies UserPreset;
       })
       .slice(0, MAX_USER_PRESETS);
@@ -657,7 +651,6 @@ function inputToCalculatorState(input: CustomsCalculatorInput): CalculatorPersis
     escortRub: numberToInputString(input.escortRub, DEFAULT_STATE.escortRub),
     kyrgyzstanCustomsCleared:
       originCountry === "kyrgyzstan" ? input.kyrgyzstanCustomsCleared !== false : true,
-    recyclingFee2027: input.recyclingFeeYear === "2027",
     rates: roundExchangeRates({
       ...DEFAULT_EXCHANGE_RATES,
       ...(input.rates ?? {}),
@@ -895,7 +888,6 @@ export function CustomsCalculator({
   const [kyrgyzstanCustomsCleared, setKyrgyzstanCustomsCleared] = useState(
     DEFAULT_STATE.kyrgyzstanCustomsCleared,
   );
-  const [recyclingFee2027, setRecyclingFee2027] = useState(DEFAULT_STATE.recyclingFee2027);
   const [expenseTemplate, setExpenseTemplate] = useState<CalculatorExpenseItem[]>(
     getDefaultCompanyCalculatorExpenses,
   );
@@ -956,7 +948,6 @@ export function CustomsCalculator({
     setDeliveryUsd(source.deliveryUsd);
     setEscortRub(source.escortRub);
     setKyrgyzstanCustomsCleared(source.kyrgyzstanCustomsCleared);
-    setRecyclingFee2027(source.recyclingFee2027);
     setRates(source.rates);
     setRatesUpdatedAt(source.ratesUpdatedAt);
     setSubmitted(source.submitted);
@@ -1112,7 +1103,6 @@ export function CustomsCalculator({
       deliveryUsd,
       escortRub,
       kyrgyzstanCustomsCleared,
-      recyclingFee2027,
       rates,
       ratesUpdatedAt,
       submitted,
@@ -1141,7 +1131,6 @@ export function CustomsCalculator({
     deliveryUsd,
     escortRub,
     kyrgyzstanCustomsCleared,
-    recyclingFee2027,
     rates,
     ratesUpdatedAt,
     submitted,
@@ -1181,7 +1170,7 @@ export function CustomsCalculator({
       kyrgyzstanCustomsCleared: isKyrgyzstanOrigin(originCountry)
         ? kyrgyzstanCustomsCleared
         : undefined,
-      recyclingFeeYear: recyclingFee2027 ? "2027" : "2026",
+      recyclingFeeYear: "2027",
       extraExpenses: extraExpenseItems.map((item) => ({
         id: item.id,
         label: item.label,
@@ -1217,7 +1206,6 @@ export function CustomsCalculator({
     deliveryUsd,
     escortRub,
     kyrgyzstanCustomsCleared,
-    recyclingFee2027,
     expenseRoles,
     extraExpenseItems,
     extraAmounts,
@@ -1288,7 +1276,6 @@ export function CustomsCalculator({
       deliveryUsd,
       escortRub,
       kyrgyzstanCustomsCleared,
-      recyclingFee2027,
       totalWithCar: result.totalWithCar,
     });
 
@@ -1321,7 +1308,6 @@ export function CustomsCalculator({
       deliveryUsd,
       escortRub,
       kyrgyzstanCustomsCleared,
-      recyclingFee2027,
       rates,
       ratesUpdatedAt,
       submitted: true,
@@ -1358,7 +1344,6 @@ export function CustomsCalculator({
     deliveryUsd,
     escortRub,
     kyrgyzstanCustomsCleared,
-    recyclingFee2027,
     rates,
     ratesUpdatedAt,
   ]);
@@ -1581,17 +1566,12 @@ export function CustomsCalculator({
     if (scenario.kyrgyzstanCustomsCleared !== undefined) {
       setKyrgyzstanCustomsCleared(scenario.kyrgyzstanCustomsCleared);
     }
-    if (scenario.recyclingFee2027 !== undefined) {
-      setRecyclingFee2027(scenario.recyclingFee2027);
-    }
   };
 
   const applyHistoryItem = (item: CalculatorHistoryItem) => {
     applyScenario(item);
     setVehicleCategory(item.vehicleCategory === "n1g" ? "n1g" : "m1");
     setGvwKg(item.gvwKg ?? DEFAULT_STATE.gvwKg);
-    // Расчёты до галочки не хранили год и считались по ставкам 2026.
-    setRecyclingFee2027(item.recyclingFee2027 === true);
     setRates(item.rates);
     setRatesUpdatedAt(item.ratesUpdatedAt);
     setSubmitted(true);
@@ -1663,7 +1643,6 @@ export function CustomsCalculator({
       deliveryUsd,
       escortRub,
       kyrgyzstanCustomsCleared,
-      recyclingFee2027,
     };
 
     const next = [preset, ...userPresets.filter((item) => item.name !== preset.name)].slice(
@@ -1874,7 +1853,7 @@ export function CustomsCalculator({
     deliveryUsd: amountOrZero(Boolean(expenseRoles.deliveryUsd), deliveryUsd),
     escortRub: amountOrZero(Boolean(expenseRoles.escort), escortRub),
     kyrgyzstanCustomsCleared: isKyrgyzstan ? kyrgyzstanCustomsCleared : undefined,
-    recyclingFeeYear: recyclingFee2027 ? "2027" : "2026",
+    recyclingFeeYear: "2027",
     extraExpenses: extraExpenseItems.map((item) => ({
       id: item.id,
       label: item.label,
@@ -1903,8 +1882,8 @@ export function CustomsCalculator({
             Калькулятор растаможки
           </CardTitle>
           <p className="text-sm text-muted-foreground">
-            Таможенный сбор, пошлина, акциз и НДС — по ставкам 2026 года. Утильсбор —{" "}
-            {recyclingFee2027 ? "по ставкам 2027 года" : "по ставкам 2026 года"}.
+            Таможенный сбор, пошлина и акциз — по ставкам 2026 года. НДС — 22%. Утильсбор — по
+            коэффициентам 2027 года.
           </p>
           {embeddedActions ? <div className="pt-1">{embeddedActions}</div> : null}
         </CardHeader>
@@ -2205,17 +2184,6 @@ export function CustomsCalculator({
                 </FieldHint>
               </div>
             )}
-
-            <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-3">
-              <input
-                id={fid("recycling-fee-2027")}
-                type="checkbox"
-                className="h-4 w-4 shrink-0 rounded border-input accent-primary"
-                checked={recyclingFee2027}
-                onChange={(event) => setRecyclingFee2027(event.target.checked)}
-              />
-              <span className="text-sm font-medium leading-snug">По ставкам 2027 года</span>
-            </label>
 
             {isKyrgyzstan && (
               <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-3">
@@ -2933,15 +2901,7 @@ export function CustomsCalculator({
                             compact
                             label="НДС"
                             value={result.vat}
-                            note={
-                              isN1g
-                                ? result.customsPriceRub != null
-                                  ? "20% от (стоимость для таможни + пошлина), без акциза"
-                                  : "20% от (стоимость + пошлина), без акциза"
-                                : result.customsPriceRub != null
-                                  ? "20% от (стоимость для таможни + пошлина + акциз)"
-                                  : "20% от (стоимость + пошлина + акциз)"
-                            }
+                            note={vatBasisNote(isN1g, result.customsPriceRub != null)}
                           />
                         </>
                       )}
