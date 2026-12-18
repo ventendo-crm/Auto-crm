@@ -28,11 +28,12 @@ const reminderInclude = {
 } as const;
 
 async function dealAccessWhere(user: AuthUser): Promise<Prisma.DealWhereInput> {
+  const active = { companyId: user.companyId, archivedAt: null };
   if (user.role === ROLES.MANAGER) {
-    return { AND: [{ companyId: user.companyId }, await buildManagerDealsWhere(user)] };
+    return { AND: [active, await buildManagerDealsWhere(user)] };
   }
   if (user.role === ROLES.ADMIN) {
-    return { companyId: user.companyId };
+    return active;
   }
   throw new Error("FORBIDDEN");
 }

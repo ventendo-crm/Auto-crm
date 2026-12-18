@@ -3,6 +3,7 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { ArchiveDealButton } from "@/components/deals/archive-deal-button";
 import { DealManagerSelector } from "@/components/deals/deal-manager-selector";
 import { DealStageSelector } from "@/components/deals/deal-stage-selector";
 import { DeleteDealDialog } from "@/components/deals/delete-deal-dialog";
@@ -51,6 +52,13 @@ export function DealHeader({ deal, canDelete, onChanged }: DealHeaderProps) {
 
         <div className="flex items-center gap-0.5 sm:gap-1">
           <AccountMenu compact className="md:hidden" />
+          <ArchiveDealButton
+            dealId={deal.id}
+            clientName={deal.clientName}
+            archived={Boolean(deal.archivedAt)}
+            canArchive={canDelete}
+            onChanged={onChanged}
+          />
           <DeleteDealDialog
             dealId={deal.id}
             clientName={deal.clientName}
@@ -70,6 +78,11 @@ export function DealHeader({ deal, canDelete, onChanged }: DealHeaderProps) {
             <h1 className="text-page-title min-w-0 flex-1 truncate leading-tight">
               {deal.clientName}
             </h1>
+            {deal.archivedAt ? (
+              <Badge variant="outline" className="shrink-0 px-2.5 py-0.5 text-xs font-medium">
+                В архиве
+              </Badge>
+            ) : null}
             <Badge
               variant="outline"
               className={cn(

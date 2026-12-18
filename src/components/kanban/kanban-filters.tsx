@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutGrid, LayoutList, Plus, Search } from "lucide-react";
+import { Archive, LayoutGrid, LayoutList, Plus, Search } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState, type ReactNode } from "react";
 import { CreateDealDialog } from "@/components/deals/create-deal-dialog";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,8 @@ interface KanbanFiltersProps {
   onOriginChange: (originId: string) => void;
   compactView: boolean;
   onCompactViewChange: (value: boolean) => void;
+  showArchive: boolean;
+  onShowArchiveChange: (value: boolean) => void;
   canCreate: boolean;
   onDealCreated: () => void;
   createOpen?: boolean;
@@ -81,6 +83,8 @@ export function KanbanFilters({
   onOriginChange,
   compactView,
   onCompactViewChange,
+  showArchive,
+  onShowArchiveChange,
   canCreate,
   onDealCreated,
   createOpen,
@@ -186,7 +190,19 @@ export function KanbanFilters({
             )}
             <span className="hidden sm:inline">Компактно</span>
           </FilterToggle>
+
+          <FilterToggle active={showArchive} onClick={() => onShowArchiveChange(!showArchive)}>
+            <Archive className="h-3.5 w-3.5" />
+            Архив
+          </FilterToggle>
         </div>
+
+        {showArchive && (
+          <p className="text-xs text-muted-foreground">
+            Эти карточки не входят в дашборд и в «Сегодня». Документы на месте. Откройте карточку и
+            нажмите «Вернуть».
+          </p>
+        )}
 
         {hasActiveFilters && (
           <Button

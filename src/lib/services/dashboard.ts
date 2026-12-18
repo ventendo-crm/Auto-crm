@@ -13,7 +13,7 @@ import { buildManagerDealsWhere } from "@/lib/services/deal-access";
 import { DashboardChartData, DashboardData, DashboardArrivalEvent, DashboardManagerStat, DashboardStats } from "@/lib/types";
 
 async function buildDealWhere(user: AuthUser, managerId?: string): Promise<Prisma.DealWhereInput> {
-  const base: Prisma.DealWhereInput = { companyId: user.companyId };
+  const base: Prisma.DealWhereInput = { companyId: user.companyId, archivedAt: null };
 
   if (user.role === ROLES.MANAGER) {
     return { AND: [base, await buildManagerDealsWhere(user, managerId)] };

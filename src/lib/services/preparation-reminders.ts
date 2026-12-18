@@ -213,6 +213,7 @@ async function dispatchDueStageReminders(): Promise<void> {
   const now = new Date();
   const deals = await prisma.deal.findMany({
     where: {
+      archivedAt: null,
       stageReminderEnabled: true,
       currentStage: { in: [...STAGE_REMINDER_STAGES] },
       stageReminderNextAt: { lte: now },
@@ -448,6 +449,7 @@ async function dispatchDueTaskReminders(): Promise<void> {
       completed: false,
       notifiedAt: null,
       dueDate: { lte: horizon },
+      deal: { archivedAt: null },
     },
     select: { id: true },
     orderBy: { dueDate: "asc" },

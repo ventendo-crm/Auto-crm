@@ -132,6 +132,7 @@ export interface DealListItem {
   expectedArrival?: string | null;
   actualArrival?: string | null;
   priority: number;
+  archivedAt?: string | null;
   importProcessEnabled: boolean;
   createdAt: string;
   updatedAt: string;

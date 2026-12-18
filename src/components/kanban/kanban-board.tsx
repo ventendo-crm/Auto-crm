@@ -95,6 +95,7 @@ interface KanbanQuery {
   search: string;
   managerId: string;
   destinationCountry: string;
+  archived: boolean;
 }
 
 export function KanbanBoard() {
@@ -102,7 +103,6 @@ export function KanbanBoard() {
   const { stageLabel } = useCompanyWorkspace();
   const isAndroidApp = useIsAndroidWebView();
   const isMobile = useIsMobile();
-  const dragEnabled = !isMobile;
   const scrollRef = useRef<HTMLDivElement>(null);
   const [deals, setDeals] = useState<DealListItem[]>([]);
   const [managers, setManagers] = useState<User[]>([]);
@@ -113,6 +113,8 @@ export function KanbanBoard() {
   const [selectedManagerId, setSelectedManagerId] = useState(ALL_MANAGERS);
   const [selectedOriginId, setSelectedOriginId] = useState(ALL_ORIGINS);
   const [compactView, setCompactView] = useState(false);
+  const [showArchive, setShowArchive] = useState(false);
+  const dragEnabled = !isMobile && !showArchive;
   const [activeDeal, setActiveDeal] = useState<DealListItem | null>(null);
   const [overStage, setOverStage] = useState<DealStageType | null>(null);
   const [savingDealId, setSavingDealId] = useState<string | null>(null);
@@ -204,13 +206,14 @@ export function KanbanBoard() {
       search: appliedSearch,
       managerId: selectedManagerId,
       destinationCountry: selectedOriginId,
+      archived: showArchive,
     }),
-    [appliedSearch, selectedManagerId, selectedOriginId],
+    [appliedSearch, selectedManagerId, selectedOriginId, showArchive],
   );
 
   const loadDeals = useCallback(async (query: KanbanQuery) => {
     setLoading(true);
-    const cacheKey = `kanban:${query.search}:${query.managerId}:${query.destinationCountry}`;
+    const cacheKey = `kanban:${query.search}:${query.managerId}:${query.destinationCountry}:${query.archived ? "archive" : "active"}`;
     try {
       const result = await loadWithPhoneCache(cacheKey, () =>
         api.deals.list({
@@ -219,6 +222,7 @@ export function KanbanBoard() {
           managerId: query.managerId !== ALL_MANAGERS ? query.managerId : undefined,
           destinationCountry:
             query.destinationCountry !== ALL_ORIGINS ? query.destinationCountry : undefined,
+          archived: query.archived,
         }),
       );
       setDeals(result.data.items);
@@ -457,6 +461,8 @@ export function KanbanBoard() {
         onOriginChange={setSelectedOriginId}
         compactView={compactView}
         onCompactViewChange={handleCompactViewChange}
+        showArchive={showArchive}
+        onShowArchiveChange={setShowArchive}
         canCreate={canCreate}
         onDealCreated={() => loadDeals(currentQuery)}
         createOpen={createOpen}
