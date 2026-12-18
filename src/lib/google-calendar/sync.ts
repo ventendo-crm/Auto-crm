@@ -362,7 +362,7 @@ export async function backfillCompanyGoogleCalendar(companyId: string): Promise<
   }
 
   const deals = await prisma.deal.findMany({
-    where: { companyId },
+    where: { companyId, archivedAt: null },
     select: {
       id: true,
       shipment: { select: { customsCompleted: true } },

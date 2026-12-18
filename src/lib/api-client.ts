@@ -301,6 +301,7 @@ export const api = {
       search?: string;
       managerId?: string;
       destinationCountry?: string;
+      archived?: boolean;
       page?: number;
       limit?: number;
     }) => {
@@ -311,12 +312,18 @@ export const api = {
       if (params?.destinationCountry) {
         query.set("destinationCountry", params.destinationCountry);
       }
+      if (params?.archived) query.set("archived", "true");
       if (params?.page) query.set("page", String(params.page));
       if (params?.limit) query.set("limit", String(params.limit));
       const qs = query.toString();
       return request<Paginated<DealListItem>>(`/api/deals${qs ? `?${qs}` : ""}`);
     },
     get: (id: string) => request<DealDetail>(`/api/deals/${id}`),
+    setArchived: (id: string, archived: boolean) =>
+      request<DealDetail>(`/api/deals/${id}/archive`, {
+        method: "POST",
+        body: JSON.stringify({ archived }),
+      }),
     sendClientTelegram: (id: string, text: string) =>
       request<CommentItem>(`/api/deals/${id}/client-telegram`, {
         method: "POST",

@@ -133,6 +133,7 @@ model Deal {
   expectedArrival    DateTime?
   actualArrival      DateTime?
   priority           Int            @default(1)
+  archivedAt         DateTime?
   inspectionLink     String?
   chinaAutotecaLink  String?
   searchProcessExchangeRate Decimal? @db.Decimal(10, 4)
@@ -170,6 +171,7 @@ model Deal {
   @@index([stageEnteredAt])
   @@index([stageReminderNextAt])
   @@index([expectedArrival])
+  @@index([companyId, archivedAt])
   @@map("deals")
 }
 

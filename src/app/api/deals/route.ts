@@ -12,6 +12,7 @@ export const GET = withAuth(async (request, { user }) => {
     managerId: searchParams.get("managerId") ?? undefined,
     destinationCountry: searchParams.get("destinationCountry") ?? undefined,
     search: searchParams.get("search") ?? undefined,
+    archived: searchParams.get("archived") ?? undefined,
     page: searchParams.get("page") ?? undefined,
     limit: searchParams.get("limit") ?? undefined,
   });

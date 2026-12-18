@@ -200,6 +200,10 @@ async function buildDealWhere(user: AuthUser, filters: ListDealsInput): Promise<
     ];
   }
 
+  if (user.role !== ROLES.CLIENT) {
+    where.archivedAt = filters.archived === "true" ? { not: null } : null;
+  }
+
   return where;
 }
 
@@ -386,6 +390,56 @@ export async function updateDeal(user: AuthUser, id: string, input: UpdateDealIn
   scheduleDealRefresh(id);
 
   return deal;
+}
+
+export async function setDealArchived(user: AuthUser, id: string, archived: boolean) {
+  const existing = await getDeal(id, user.companyId);
+  if (!existing) {
+    throw new Error("Not found");
+  }
+
+  const alreadyArchived = existing.archivedAt != null;
+  if (alreadyArchived === archived) {
+    return existing;
+  }
+
+  const now = new Date();
+  const updated = await prisma.deal.update({
+    where: { id },
+    data: archived
+      ? { archivedAt: now, stageReminderNextAt: null }
+      : {
+          archivedAt: null,
+          stageReminderNextAt: computeStageReminderNextAt({
+            enabled: existing.stageReminderEnabled,
+            intervalDays: existing.stageReminderIntervalDays,
+            sendTime: existing.stageReminderSendTime,
+            timeZone: existing.stageReminderTimeZone,
+            stage: existing.currentStage,
+            now,
+          }),
+        },
+    include: dealInclude,
+  });
+
+  await createAuditLog({
+    userId: user.id,
+    entity: "Deal",
+    entityId: id,
+    action: archived ? "ARCHIVE" : "RESTORE",
+    oldValue: {
+      archivedAt: existing.archivedAt ? new Date(existing.archivedAt).toISOString() : null,
+    },
+    newValue: { archivedAt: archived ? now.toISOString() : null },
+  });
+
+  if (archived) {
+    scheduleDealRemoval(user.companyId, id);
+  } else {
+    scheduleDealRefresh(id);
+  }
+
+  return enrichDealWithManagers(updated);
 }
 
 export async function deleteDeal(user: AuthUser, id: string) {
