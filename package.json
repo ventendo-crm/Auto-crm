@@ -6,7 +6,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "tsx --test src/lib/preparation-reminders/schedule.test.ts src/lib/customs-calculator/power.test.ts src/lib/customs-calculator/n1g.test.ts src/lib/calculator/offer-share.test.ts src/lib/calculator/offer-meta.test.ts src/lib/calculator/offer-equipment.test.ts src/lib/calculator/offer-to-search.test.ts src/lib/calculator/offer-calc.test.ts src/lib/auth/public-api-paths.test.ts src/lib/max/webhook-update.test.ts src/lib/client-invite.test.ts src/lib/backup/deal-backup.test.ts src/lib/ui-checklist.test.ts",
+    "test": "tsx --test src/lib/preparation-reminders/schedule.test.ts src/lib/customs-calculator/power.test.ts src/lib/customs-calculator/n1g.test.ts src/lib/calculator/offer-share.test.ts src/lib/calculator/offer-meta.test.ts src/lib/calculator/offer-equipment.test.ts src/lib/calculator/offer-to-search.test.ts src/lib/calculator/offer-calc.test.ts src/lib/auth/public-api-paths.test.ts src/lib/max/webhook-update.test.ts src/lib/client-invite.test.ts src/lib/backup/deal-backup.test.ts src/lib/ui-checklist.test.ts src/lib/dashboard/arrival-events.test.ts",
     "check:ui": "tsx scripts/check-ui-checklist.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

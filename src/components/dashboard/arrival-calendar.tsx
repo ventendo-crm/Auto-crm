@@ -35,16 +35,23 @@ function toDateKey(date: Date): string {
 }
 
 function formatMonthEventsLabel(count: number): string {
-  if (count === 0) return "В этом месяце дат таможни нет";
+  if (count === 0) return "В этом месяце дат нет";
 
   const mod10 = count % 10;
   const mod100 = count % 100;
-  let word = "сделок";
+  let word = "дат";
 
-  if (mod10 === 1 && mod100 !== 11) word = "сделка";
-  else if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) word = "сделки";
+  if (mod10 === 1 && mod100 !== 11) word = "дата";
+  else if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) word = "даты";
 
   return `${count} ${word} в этом месяце`;
+}
+
+function dayKinds(events: DashboardArrivalEvent[]) {
+  return {
+    customs: events.some((event) => event.kind === "customs"),
+    arrival: events.some((event) => event.kind === "arrival"),
+  };
 }
 
 interface ArrivalCalendarProps {
@@ -120,9 +127,9 @@ export function ArrivalCalendar({
                 <CalendarDays className="h-4 w-4" />
               </span>
               <span>
-                Календарь таможни
+                Календарь
                 <span className="mt-0.5 block text-sm font-normal text-muted-foreground">
-                  {formatMonthEventsLabel(monthEventsCount)}
+                  Таможня и ожидаемое прибытие · {formatMonthEventsLabel(monthEventsCount)}
                 </span>
               </span>
             </CardTitle>
@@ -181,6 +188,16 @@ export function ArrivalCalendar({
 
       <CardContent className="space-y-4 p-4 sm:p-6">
         <div className="rounded-xl border bg-muted/20 p-3 sm:p-4">
+          <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-rose-500" />
+              Таможня
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-sky-500" />
+              Ожидаемое прибытие
+            </span>
+          </div>
           <div className="mb-2 grid grid-cols-7 gap-1 sm:mb-3 sm:gap-1.5">
             {WEEKDAYS.map((day, index) => (
               <div
@@ -203,6 +220,8 @@ export function ArrivalCalendar({
               const selected = isSameDay(day, selectedDay);
               const today = isToday(day);
               const hasEvents = dayEvents.length > 0;
+              const kinds = dayKinds(dayEvents);
+              const onlyArrival = kinds.arrival && !kinds.customs;
 
               return (
                 <button
@@ -215,6 +234,12 @@ export function ArrivalCalendar({
                     hasEvents &&
                       inMonth &&
                       !selected &&
+                      onlyArrival &&
+                      "border-sky-200/80 bg-sky-50/80 hover:border-sky-300 hover:bg-sky-50 dark:border-sky-900/50 dark:bg-sky-950/20 dark:hover:bg-sky-950/30",
+                    hasEvents &&
+                      inMonth &&
+                      !selected &&
+                      !onlyArrival &&
                       "border-rose-200/70 bg-rose-50/70 hover:border-rose-300 hover:bg-rose-50 dark:border-rose-900/50 dark:bg-rose-950/20 dark:hover:bg-rose-950/30",
                     selected &&
                       "border-brand bg-brand-muted/40 shadow-sm ring-2 ring-brand/20",
@@ -234,15 +259,21 @@ export function ArrivalCalendar({
                   </span>
 
                   {hasEvents && inMonth && (
-                    <span
-                      className={cn(
-                        "rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none",
-                        selected
-                          ? "bg-brand text-brand-foreground"
-                          : "bg-rose-500 text-white dark:bg-rose-600",
-                      )}
-                    >
-                      {dayEvents.length} авто
+                    <span className="flex items-center gap-1">
+                      {kinds.customs && <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />}
+                      {kinds.arrival && <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />}
+                      <span
+                        className={cn(
+                          "rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none",
+                          selected
+                            ? "bg-brand text-brand-foreground"
+                            : onlyArrival
+                              ? "bg-sky-500 text-white"
+                              : "bg-rose-500 text-white dark:bg-rose-600",
+                        )}
+                      >
+                        {dayEvents.length}
+                      </span>
                     </span>
                   )}
                 </button>
@@ -257,7 +288,7 @@ export function ArrivalCalendar({
               <p className="text-section-title capitalize">
                 {format(selectedDay, "EEEE, d MMMM", { locale: ru })}
               </p>
-              <p className="text-micro text-muted-foreground">Дата таможни из логистики</p>
+              <p className="text-micro text-muted-foreground">Таможня и ожидаемое прибытие</p>
             </div>
             <Badge
               variant="outline"
@@ -273,33 +304,47 @@ export function ArrivalCalendar({
                 <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-muted">
                   <Package className="h-5 w-5 text-muted-foreground" />
                 </div>
-                <p className="text-sm font-medium">В этот день таможни нет</p>
+                <p className="text-sm font-medium">В этот день дат нет</p>
                 <p className="mt-1 max-w-xs text-sm text-muted-foreground">
-                  Укажите дату в блоке «Логистика» на вкладке «Доставка»
+                  Даты задаются в блоке «Логистика» на вкладке «Доставка». Ожидаемое прибытие можно
+                  указать и в карточке сделки.
                 </p>
               </div>
             ) : (
               <div className="space-y-2">
-                {selectedEvents.map((event) => (
-                  <Link
-                    key={`${event.dealId}-${event.kind}`}
-                    href={`/deals/${event.dealId}`}
-                    className="group flex items-center gap-3 rounded-xl border border-rose-200/50 bg-card p-3 shadow-sm transition-all duration-normal hover:border-rose-300 hover:shadow-md dark:border-rose-900/40"
-                  >
-                    <span className="h-10 w-1 shrink-0 rounded-full bg-rose-400" aria-hidden />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium group-hover:text-brand">{event.clientName}</p>
-                      <p className="truncate text-xs text-muted-foreground">{event.carLabel}</p>
-                      <p className="truncate font-mono text-micro text-muted-foreground">{event.vin}</p>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      <Badge variant="outline" className={STAGE_COLORS[event.currentStage]}>
-                        {stageLabel(event.currentStage)}
-                      </Badge>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-brand" />
-                    </div>
-                  </Link>
-                ))}
+                {selectedEvents.map((event) => {
+                  const arrival = event.kind === "arrival";
+                  return (
+                    <Link
+                      key={`${event.dealId}-${event.kind}-${event.date}`}
+                      href={`/deals/${event.dealId}`}
+                      className={cn(
+                        "group flex items-center gap-3 rounded-xl border bg-card p-3 shadow-sm transition-all duration-normal hover:shadow-md",
+                        arrival
+                          ? "border-sky-200/70 hover:border-sky-300 dark:border-sky-900/40"
+                          : "border-rose-200/50 hover:border-rose-300 dark:border-rose-900/40",
+                      )}
+                    >
+                      <span
+                        className={cn("h-10 w-1 shrink-0 rounded-full", arrival ? "bg-sky-400" : "bg-rose-400")}
+                        aria-hidden
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium group-hover:text-brand">{event.clientName}</p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {`${arrival ? "Ожидаемое прибытие" : "Таможня"} · ${event.carLabel}`}
+                        </p>
+                        <p className="truncate font-mono text-micro text-muted-foreground">{event.vin}</p>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <Badge variant="outline" className={STAGE_COLORS[event.currentStage]}>
+                          {stageLabel(event.currentStage)}
+                        </Badge>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-brand" />
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </div>

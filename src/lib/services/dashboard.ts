@@ -10,7 +10,8 @@ import { AuthUser, ROLES } from "@/lib/permissions";
 import { getCompanyCalculatorSettings } from "@/lib/services/company-calculator-settings";
 import { getCompanyWorkspaceSettings } from "@/lib/services/company-workspace";
 import { buildManagerDealsWhere } from "@/lib/services/deal-access";
-import { DashboardChartData, DashboardData, DashboardArrivalEvent, DashboardManagerStat, DashboardStats } from "@/lib/types";
+import { computeArrivalEvents } from "@/lib/dashboard/arrival-events";
+import { DashboardChartData, DashboardData, DashboardManagerStat, DashboardStats } from "@/lib/types";
 
 async function buildDealWhere(user: AuthUser, managerId?: string): Promise<Prisma.DealWhereInput> {
   const base: Prisma.DealWhereInput = { companyId: user.companyId, archivedAt: null };
@@ -45,7 +46,7 @@ type DealRow = {
     managerId: string;
     manager: { id: string; name: string };
   }>;
-  shipment: { customsCompleted: Date | null } | null;
+  shipment: { customsCompleted: Date | null; expectedArrival: Date | null } | null;
 };
 
 function computeStats(deals: DealRow[]): DashboardStats {
@@ -162,32 +163,6 @@ function computeCharts(
   return { byStage, etaDeals, etaTimeline, stageBar, statusPie, exportCountryPie };
 }
 
-function formatCarLabel(carBrand: string | null, carModel: string | null, vin: string): string {
-  const label = [carBrand, carModel].filter(Boolean).join(" ").trim();
-  return label || vin;
-}
-
-function computeArrivalEvents(deals: DealRow[]): DashboardArrivalEvent[] {
-  const events: DashboardArrivalEvent[] = [];
-
-  for (const deal of deals) {
-    const customsDate = deal.shipment?.customsCompleted;
-    if (!customsDate) continue;
-
-    events.push({
-      dealId: deal.id,
-      clientName: deal.clientName,
-      carLabel: formatCarLabel(deal.carBrand, deal.carModel, deal.vin),
-      vin: deal.vin,
-      date: customsDate.toISOString(),
-      kind: "customs",
-      currentStage: deal.currentStage,
-    });
-  }
-
-  return events.sort((a, b) => a.date.localeCompare(b.date));
-}
-
 function computeManagerStats(deals: DealRow[]): DashboardManagerStat[] {
   const grouped = new Map<string, { managerName: string; deals: DealRow[] }>();
 
@@ -252,7 +227,7 @@ export async function getDashboardData(
         },
       },
       shipment: {
-        select: { customsCompleted: true },
+        select: { customsCompleted: true, expectedArrival: true },
       },
     },
     orderBy: { updatedAt: "desc" },
