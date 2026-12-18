@@ -55,7 +55,11 @@ function CalculatorContent() {
         />
       </TabsContent>
 
-      <TabsContent value="offer" className="mt-4" forceMount>
+      <TabsContent
+        value="offer"
+        forceMount
+        className="mt-4 data-[state=inactive]:hidden"
+      >
         <CalculatorOfferWorkspace />
       </TabsContent>
     </Tabs>
