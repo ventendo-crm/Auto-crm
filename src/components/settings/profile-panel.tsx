@@ -28,6 +28,8 @@ export function ProfilePanel() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordLoading, setPasswordLoading] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteLoading, setDeleteLoading] = useState(false);
   const [emailConfigured, setEmailConfigured] = useState(false);
   const [emailTesting, setEmailTesting] = useState(false);
 
@@ -225,6 +227,23 @@ export function ProfilePanel() {
       toast.error(err instanceof Error ? err.message : "Не удалось изменить пароль");
     } finally {
       setPasswordLoading(false);
+    }
+  };
+
+  const removeAccount = async () => {
+    if (!deletePassword) return;
+    const confirmed = window.confirm(
+      "Удалить аккаунт? Войти больше не получится. Сделки и файлы компании останутся.",
+    );
+    if (!confirmed) return;
+
+    setDeleteLoading(true);
+    try {
+      await api.auth.deleteAccount(deletePassword);
+      window.location.assign("/login");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Не удалось удалить аккаунт");
+      setDeleteLoading(false);
     }
   };
 
@@ -509,6 +528,41 @@ export function ProfilePanel() {
         <p className="text-xs text-muted-foreground">
           Зарегистрирован: {formatDateTime(user.createdAt)}
         </p>
+
+        <Separator />
+
+        <div className="space-y-3">
+          <div>
+            <p className="text-sm font-medium">Удалить аккаунт</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Вход закроется, имя станет «Удалённый пользователь», почта и уведомления сотрутся.
+              Сделки и файлы компании останутся.{" "}
+              <a href="/privacy" className="underline underline-offset-4">
+                Политика конфиденциальности
+              </a>
+            </p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="delete-password">Текущий пароль</Label>
+            <Input
+              id="delete-password"
+              type="password"
+              value={deletePassword}
+              onChange={(event) => setDeletePassword(event.target.value)}
+              autoComplete="current-password"
+            />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            className="text-destructive"
+            disabled={deleteLoading || !deletePassword}
+            onClick={() => void removeAccount()}
+          >
+            {deleteLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            Удалить аккаунт
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );
