@@ -27,6 +27,9 @@ import {
   detectMediaTypeFromBuffer,
   detectMediaTypeFromFile,
   getMaxSizeForType,
+  guessMediaContentType,
+  mediaSizeLimitLabel,
+  UNSUPPORTED_GALLERY_FORMAT_MESSAGE,
   UNSUPPORTED_MEDIA_FORMAT_MESSAGE,
 } from "@/lib/validators/media";
 
@@ -196,14 +199,18 @@ export async function uploadDealMedia(
 
   const buffer = Buffer.from(await file.arrayBuffer());
   const mediaType = detectMediaTypeFromFile(file) ?? detectMediaTypeFromBuffer(buffer);
-  if (!mediaType) {
-    throw new Error(UNSUPPORTED_MEDIA_FORMAT_MESSAGE);
+  const galleryUpload =
+    !options?.searchProcessEntryId &&
+    !options?.importProcessEntryId &&
+    !options?.carCarrierTrackingPointId;
+  if (!mediaType || (mediaType === MediaType.PDF && !galleryUpload)) {
+    throw new Error(galleryUpload ? UNSUPPORTED_GALLERY_FORMAT_MESSAGE : UNSUPPORTED_MEDIA_FORMAT_MESSAGE);
   }
 
   if (file.size > getMaxSizeForType(mediaType)) {
     const maxMb = Math.round(getMaxSizeForType(mediaType) / 1024 / 1024);
     throw new Error(
-      `Файл слишком большой. Максимум ${maxMb} МБ для ${mediaType === MediaType.PHOTO ? "фото" : "видео"}`,
+      `Файл слишком большой. Максимум ${maxMb} МБ для ${mediaSizeLimitLabel(mediaType)}`,
     );
   }
 
@@ -214,7 +221,10 @@ export async function uploadDealMedia(
     mediaId,
     fileName: file.name,
     buffer,
-    contentType: file.type || "application/octet-stream",
+    contentType:
+      file.type && file.type !== "application/octet-stream" && file.type !== "binary/octet-stream"
+        ? file.type
+        : guessMediaContentType(file.name),
     mediaType,
   });
 

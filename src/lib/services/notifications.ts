@@ -758,10 +758,12 @@ export async function notifyClientGalleryMediaUploaded(params: {
   }
 
   const hasVideo = items.some((item) => item.type === MediaType.VIDEO);
-  const title = hasVideo ? "Новые медиа по сделке" : "Новые фото по сделке";
+  const hasPdf = items.some((item) => item.type === MediaType.PDF);
+  const mixed = hasVideo || hasPdf;
+  const title = mixed ? "Новые медиа по сделке" : "Новые фото по сделке";
   const message = "Материалы доступны в личном кабинете.";
   const caption = [
-    hasVideo ? "🖼 <b>Новые медиа по вашей сделке</b>" : "🖼 <b>Новые фото по вашей сделке</b>",
+    mixed ? "🖼 <b>Новые медиа по вашей сделке</b>" : "🖼 <b>Новые фото по вашей сделке</b>",
     "",
     "Смотрите вложения. Подробности — в личном кабинете.",
   ].join("\n");

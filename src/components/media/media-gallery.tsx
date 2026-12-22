@@ -33,7 +33,7 @@ export function MediaGallery({
 }: MediaGalleryProps) {
   const [media, setMedia] = useState(initialMedia);
   const [preview, setPreview] = useState<MediaItem | null>(null);
-  const [filter, setFilter] = useState<"all" | "photo" | "video">("all");
+  const [filter, setFilter] = useState<"all" | "photo" | "video" | "pdf">("all");
 
   useEffect(() => {
     setMedia(initialMedia);
@@ -41,9 +41,16 @@ export function MediaGallery({
 
   const photos = media.filter((m) => m.type === MediaType.PHOTO);
   const videos = media.filter((m) => m.type === MediaType.VIDEO);
+  const pdfs = media.filter((m) => m.type === MediaType.PDF);
 
   const filtered =
-    filter === "photo" ? photos : filter === "video" ? videos : media;
+    filter === "photo"
+      ? photos
+      : filter === "video"
+        ? videos
+        : filter === "pdf"
+          ? pdfs
+          : media;
 
   const handleUpload = async (files: File[]) => {
     const result = await api.media.upload(dealId, files);
@@ -68,7 +75,11 @@ export function MediaGallery({
   return (
     <div className="space-y-4">
       {canUpload && (
-        <MediaUploadZone onUpload={handleUpload} queuePath={`/api/deals/${dealId}/media`} />
+        <MediaUploadZone
+          onUpload={handleUpload}
+          queuePath={`/api/deals/${dealId}/media`}
+          allowPdf
+        />
       )}
 
       <Card className="border-0 shadow-card">
@@ -85,6 +96,9 @@ export function MediaGallery({
               <TabsTrigger value="video" className="text-xs">
                 Видео ({videos.length})
               </TabsTrigger>
+              <TabsTrigger value="pdf" className="text-xs">
+                PDF ({pdfs.length})
+              </TabsTrigger>
             </TabsList>
           </Tabs>
         </CardHeader>
@@ -95,8 +109,8 @@ export function MediaGallery({
               title={canUpload ? "Медиафайлов пока нет" : "Медиафайлов нет"}
               description={
                 canUpload
-                  ? "Загрузите фото или видео автомобиля, документов и других материалов по сделке."
-                  : "Менеджер ещё не добавил фото и видео по вашей сделке."
+                  ? "Загрузите фото, видео или PDF автомобиля, документов и других материалов по сделке."
+                  : "Менеджер ещё не добавил фото, видео и PDF по вашей сделке."
               }
             />
           ) : (
@@ -139,6 +153,7 @@ function MediaGalleryItem({
   onDelete: () => void;
 }) {
   const isVideo = item.type === MediaType.VIDEO;
+  const isPdf = item.type === MediaType.PDF;
 
   return (
     <div className="group relative overflow-hidden rounded-xl border bg-muted/30 shadow-sm">
@@ -161,6 +176,11 @@ function MediaGalleryItem({
                 Видео
               </span>
             </>
+          )}
+          {isPdf && (
+            <span className="absolute bottom-2 left-2 rounded bg-rose-700/90 px-1.5 py-0.5 text-[10px] text-white">
+              PDF
+            </span>
           )}
         </div>
       </button>

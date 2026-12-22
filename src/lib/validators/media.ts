@@ -2,9 +2,12 @@ import { MediaType } from "@prisma/client";
 
 export const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
 export const MAX_VIDEO_SIZE = 100 * 1024 * 1024;
+export const MAX_PDF_SIZE = 20 * 1024 * 1024;
 
 /** Широкий accept для мобильных галерей (WeChat, Telegram и т.п.). */
 export const MEDIA_FILE_ACCEPT = "image/*,video/*";
+/** Галерея сделки: фото, видео и PDF. */
+export const MEDIA_GALLERY_ACCEPT = "image/*,video/*,application/pdf,.pdf";
 
 export const ALLOWED_IMAGE_TYPES = new Set([
   "image/jpeg",
@@ -35,6 +38,7 @@ export function detectMediaType(mimeType: string): MediaType | null {
 
   if (ALLOWED_IMAGE_TYPES.has(normalized)) return MediaType.PHOTO;
   if (ALLOWED_VIDEO_TYPES.has(normalized)) return MediaType.VIDEO;
+  if (normalized === "application/pdf") return MediaType.PDF;
   if (normalized.startsWith("image/")) return MediaType.PHOTO;
   if (normalized.startsWith("video/")) return MediaType.VIDEO;
 
@@ -55,6 +59,7 @@ const EXTENSION_MEDIA_TYPE: Record<string, MediaType> = {
   "3gpp": MediaType.VIDEO,
   avi: MediaType.VIDEO,
   mkv: MediaType.VIDEO,
+  pdf: MediaType.PDF,
 };
 
 function detectMediaTypeFromExtension(fileName: string): MediaType | null {
@@ -113,6 +118,9 @@ export function detectMediaTypeFromBuffer(buffer: Buffer | Uint8Array): MediaTyp
   ) {
     return MediaType.PHOTO;
   }
+  if (buffer[0] === 0x25 && buffer[1] === 0x50 && buffer[2] === 0x44 && buffer[3] === 0x46) {
+    return MediaType.PDF;
+  }
   if (buffer[0] === 0x1a && buffer[1] === 0x45 && buffer[2] === 0xdf && buffer[3] === 0xa3) {
     return MediaType.VIDEO;
   }
@@ -124,7 +132,15 @@ export function detectMediaTypeFromBuffer(buffer: Buffer | Uint8Array): MediaTyp
 }
 
 export function getMaxSizeForType(type: MediaType): number {
-  return type === MediaType.PHOTO ? MAX_PHOTO_SIZE : MAX_VIDEO_SIZE;
+  if (type === MediaType.PHOTO) return MAX_PHOTO_SIZE;
+  if (type === MediaType.PDF) return MAX_PDF_SIZE;
+  return MAX_VIDEO_SIZE;
+}
+
+export function mediaSizeLimitLabel(type: MediaType): string {
+  if (type === MediaType.PHOTO) return "фото";
+  if (type === MediaType.PDF) return "PDF";
+  return "видео";
 }
 
 const EXTENSION_CONTENT_TYPE: Record<string, string> = {
@@ -141,6 +157,7 @@ const EXTENSION_CONTENT_TYPE: Record<string, string> = {
   "3gpp": "video/3gpp",
   avi: "video/x-msvideo",
   mkv: "video/x-matroska",
+  pdf: "application/pdf",
 };
 
 export function guessMediaContentType(fileName: string): string {
@@ -151,3 +168,6 @@ export function guessMediaContentType(fileName: string): string {
 
 export const UNSUPPORTED_MEDIA_FORMAT_MESSAGE =
   "Неподдерживаемый формат. Разрешены фото (JPEG, PNG, WebP, GIF) и видео (MP4, MOV, WebM, 3GP и др.)";
+
+export const UNSUPPORTED_GALLERY_FORMAT_MESSAGE =
+  "Неподдерживаемый формат. Разрешены фото (JPEG, PNG, WebP, GIF), видео (MP4, MOV, WebM, 3GP и др.) и PDF";

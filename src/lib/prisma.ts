@@ -2,7 +2,7 @@ import "server-only";
 import { PrismaClient } from "@prisma/client";
 
 // Увеличивайте при изменении prisma/schema.prisma, чтобы dev-сервер подхватил новый клиент.
-const PRISMA_SCHEMA_VERSION = 18;
+const PRISMA_SCHEMA_VERSION = 19;
 
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
@@ -37,6 +37,23 @@ const MAX_BOT_COLUMN_SQL = [
   `ALTER TABLE "companies" ADD COLUMN IF NOT EXISTS "maxConnectedAt" TIMESTAMP(3)`,
   `ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "maxUserId" TEXT`,
 ];
+
+function ensureMediaPdfType(client: PrismaClient): Promise<void> {
+  const state = globalForPrisma as typeof globalForPrisma & {
+    mediaPdfType?: Promise<void>;
+  };
+  if (!state.mediaPdfType) {
+    state.mediaPdfType = client
+      .$executeRawUnsafe(`ALTER TYPE "MediaType" ADD VALUE IF NOT EXISTS 'PDF'`)
+      .then(() => undefined)
+      .catch((error) => {
+        state.mediaPdfType = undefined;
+        console.error("[auto-crm] failed to add MediaType PDF:", error);
+        throw error;
+      });
+  }
+  return state.mediaPdfType;
+}
 
 function ensureDealArchiveColumn(client: PrismaClient): Promise<void> {
   const state = globalForPrisma as typeof globalForPrisma & {
@@ -194,6 +211,12 @@ function createPrismaClient() {
         async $allOperations({ args, query }) {
           await ensureDealArchiveColumn(base);
           await ensureStageReminderColumns(base);
+          return query(args);
+        },
+      },
+      mediaFile: {
+        async $allOperations({ args, query }) {
+          await ensureMediaPdfType(base);
           return query(args);
         },
       },
