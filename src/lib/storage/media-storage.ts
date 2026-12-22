@@ -76,6 +76,13 @@ export async function openStoredMediaFile(
 }> {
   const contentType = guessMediaContentType(fileName);
 
+  const servedContentType = (stored?: string | null) => {
+    if (!stored || stored === "application/octet-stream" || stored === "binary/octet-stream") {
+      return contentType;
+    }
+    return stored;
+  };
+
   if (isLocalMediaUrl(storedKey)) {
     const filePath = path.join(localUploadsDir(), path.basename(storedKey));
     const fileStat = await stat(filePath);
@@ -108,7 +115,7 @@ export async function openStoredMediaFile(
   if (parsed === "unsatisfiable") {
     return {
       stream: null,
-      contentType: objectHead.contentType ?? contentType,
+      contentType: servedContentType(objectHead.contentType),
       fileName,
       size,
       range: null,
@@ -120,7 +127,7 @@ export async function openStoredMediaFile(
 
   return {
     stream: object.body,
-    contentType: object.contentType ?? objectHead.contentType ?? contentType,
+    contentType: servedContentType(object.contentType ?? objectHead.contentType),
     fileName,
     size,
     range: parsed,

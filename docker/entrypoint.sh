@@ -72,6 +72,12 @@ if [ -f ./scripts/ensure-deal-archive.cjs ]; then
     || echo "[auto-crm] Deal archive column ensure failed — app will retry on the first deal query"
 fi
 
+echo "[auto-crm] Ensuring MediaType PDF..."
+if [ -f ./scripts/ensure-media-pdf.cjs ]; then
+  run_as_nextjs node ./scripts/ensure-media-pdf.cjs \
+    || echo "[auto-crm] MediaType PDF ensure failed — app will retry on the first media query"
+fi
+
 echo "[auto-crm] Applying database schema..."
 if command -v npx >/dev/null 2>&1; then
   # Non-interactive: do not hang/fail the whole container on drift prompts.

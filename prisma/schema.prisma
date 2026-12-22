@@ -898,6 +898,7 @@ enum DealStageType {
 enum MediaType {
   PHOTO
   VIDEO
+  PDF
 }
 
 enum DocumentType {

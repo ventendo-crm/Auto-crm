@@ -1,17 +1,19 @@
 "use client";
 
-import { ImagePlus, Loader2, Upload, Video } from "lucide-react";
+import { FileText, ImagePlus, Loader2, Upload, Video } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { MobileCameraButton } from "@/components/media/mobile-camera-button";
 import { isPhoneLayout, rememberOffline } from "@/lib/mobile-offline";
 import { cn, formatFileSize } from "@/lib/utils";
-import { MEDIA_FILE_ACCEPT } from "@/lib/validators/media";
+import { MEDIA_FILE_ACCEPT, MEDIA_GALLERY_ACCEPT } from "@/lib/validators/media";
 
 interface MediaUploadZoneProps {
   onUpload: (files: File[]) => Promise<void>;
   disabled?: boolean;
   queuePath?: string;
+  /** Галерея сделки принимает ещё и PDF. */
+  allowPdf?: boolean;
 }
 
 interface PendingFile {
@@ -21,7 +23,7 @@ interface PendingFile {
   error?: string;
 }
 
-export function MediaUploadZone({ onUpload, disabled, queuePath }: MediaUploadZoneProps) {
+export function MediaUploadZone({ onUpload, disabled, queuePath, allowPdf = false }: MediaUploadZoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [pending, setPending] = useState<PendingFile[]>([]);
@@ -50,14 +52,14 @@ export function MediaUploadZone({ onUpload, disabled, queuePath }: MediaUploadZo
         if (queuePath && isPhoneLayout() && (err instanceof TypeError || !navigator.onLine)) {
           await rememberOffline(
             files.map((file) => ({
-              label: `Фото: ${file.name}`,
+              label: `${file.name.toLowerCase().endsWith(".pdf") ? "PDF" : "Фото"}: ${file.name}`,
               path: queuePath,
               method: "POST" as const,
               file: { field: "files", name: file.name, type: file.type, blob: file },
             })),
           );
           setPending((prev) => prev.map((item) => ({ ...item, status: "done" })));
-          toast.message("Фото сохранится при появлении сети");
+          toast.message("Файл сохранится при появлении сети");
           return;
         }
         const message = err instanceof Error ? err.message : "Ошибка загрузки";
@@ -118,15 +120,26 @@ export function MediaUploadZone({ onUpload, disabled, queuePath }: MediaUploadZo
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-purple-50 text-purple-600 dark:bg-purple-950/50 dark:text-purple-400">
             <Video className="h-5 w-5" />
           </div>
+          {allowPdf && (
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
+              <FileText className="h-5 w-5" />
+            </div>
+          )}
         </div>
         <p className="text-sm font-medium">
-          {uploading ? "Загрузка..." : "Перетащите фото или видео сюда"}
+          {uploading
+            ? "Загрузка..."
+            : allowPdf
+              ? "Перетащите фото, видео или PDF сюда"
+              : "Перетащите фото или видео сюда"}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          JPEG, PNG, WebP, GIF · MP4, MOV, WebM, 3GP и другие
+          {allowPdf
+            ? "JPEG, PNG, WebP, GIF · MP4, MOV, WebM, 3GP и другие · PDF"
+            : "JPEG, PNG, WebP, GIF · MP4, MOV, WebM, 3GP и другие"}
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          Фото до 10 MB · Видео до 100 MB
+          {allowPdf ? "Фото до 10 MB · Видео до 100 MB · PDF до 20 MB" : "Фото до 10 MB · Видео до 100 MB"}
         </p>
         <div className="mt-4 flex items-center gap-2 text-xs text-brand">
           {uploading ? (
@@ -146,7 +159,7 @@ export function MediaUploadZone({ onUpload, disabled, queuePath }: MediaUploadZo
         ref={inputRef}
         type="file"
         multiple
-        accept={MEDIA_FILE_ACCEPT}
+        accept={allowPdf ? MEDIA_GALLERY_ACCEPT : MEDIA_FILE_ACCEPT}
         className="hidden"
         disabled={disabled || uploading}
         onChange={(e) => {
