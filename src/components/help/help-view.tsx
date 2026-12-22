@@ -7,10 +7,10 @@ import { HelpFeedbackForm } from "@/components/help/help-feedback-form";
 import { HelpMarkdown } from "@/components/help/help-markdown";
 import { Input } from "@/components/ui/input";
 import {
-  HELP_ARTICLES,
   getHelpArticle,
   groupHelpArticlesByCategory,
   searchHelpArticles,
+  visibleHelpArticles,
   type HelpArticle,
 } from "@/lib/help/articles";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,7 @@ export function HelpView() {
   const articleFromQuery = searchParams.get("article")?.trim() ?? "";
   const initialArticleId =
     (articleFromQuery && getHelpArticle(articleFromQuery)?.id) ||
-    HELP_ARTICLES[0]?.id ||
+    visibleHelpArticles()[0]?.id ||
     FEEDBACK_ID;
 
   const [query, setQuery] = useState("");
@@ -48,7 +48,7 @@ export function HelpView() {
 
   const selected: HelpArticle | undefined = showFeedback
     ? undefined
-    : getHelpArticle(selectedId) ?? filtered[0] ?? HELP_ARTICLES[0];
+    : getHelpArticle(selectedId) ?? filtered[0] ?? visibleHelpArticles()[0];
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] lg:items-start">

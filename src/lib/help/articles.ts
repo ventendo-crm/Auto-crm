@@ -21,6 +21,8 @@ export interface HelpArticle {
   keywords: string[];
   /** Markdown: ## headings, lists, **bold**, paragraphs */
   body: string;
+  /** Статья остаётся в коде, но в разделе «Помощь» не показывается. */
+  hidden?: boolean;
 }
 
 export const HELP_CATEGORY_LABELS: Record<HelpCategory, string> = {
@@ -81,6 +83,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     category: "start",
     title: "Что не должно съезжать после обновления",
     keywords: ["чеклист", "проверка", "кнопки", "обновление", "деплой", "регресс"],
+    hidden: true,
     body: `Перед выкладкой обновления автоматически сверяется текущее расположение кнопок. Если правка в одном разделе (например, в калькуляторе) сдвигает кнопки или прячет функции в других разделах, проверка не проходит.
 
 ## Где что стоит
@@ -1565,15 +1568,20 @@ VIN, год и город экспорта можно скрыть или сде
   },
 ];
 
+export function visibleHelpArticles(): HelpArticle[] {
+  return HELP_ARTICLES.filter((article) => !article.hidden);
+}
+
 export function getHelpArticle(id: string): HelpArticle | undefined {
-  return HELP_ARTICLES.find((article) => article.id === id);
+  return visibleHelpArticles().find((article) => article.id === id);
 }
 
 export function searchHelpArticles(query: string): HelpArticle[] {
+  const visible = visibleHelpArticles();
   const normalized = query.trim().toLowerCase();
-  if (!normalized) return HELP_ARTICLES;
+  if (!normalized) return visible;
 
-  return HELP_ARTICLES.filter((article) => {
+  return visible.filter((article) => {
     const haystack = [
       article.title,
       article.body,
