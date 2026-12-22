@@ -191,6 +191,11 @@ export const api = {
         method: "PATCH",
         body: JSON.stringify({ currentPassword, newPassword }),
       }),
+    deleteAccount: (password: string) =>
+      request<{ message: string }>("/api/auth/delete-account", {
+        method: "POST",
+        body: JSON.stringify({ password }),
+      }),
     requestPasswordReset: (email: string, companySlug?: string) =>
       request<{ message: string }>("/api/auth/password-reset/request", {
         method: "POST",

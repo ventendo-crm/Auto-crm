@@ -3,7 +3,16 @@ import { jwtVerify } from "jose";
 import { isPublicApiPath } from "@/lib/auth/public-api-paths";
 import { isRoleName, RoleName, ROLES } from "@/lib/permissions";
 
-const PUBLIC_PAGE_PATHS = ["/login", "/forgot-password", "/reset-password", "/landing", "/s", "/o", "/c"];
+const PUBLIC_PAGE_PATHS = [
+  "/login",
+  "/forgot-password",
+  "/reset-password",
+  "/landing",
+  "/privacy",
+  "/s",
+  "/o",
+  "/c",
+];
 
 const STAFF_PAGE_PREFIXES = ["/dashboard", "/kanban", "/deals", "/calculator", "/catalog"];
 const CLIENT_PAGE_PREFIXES = ["/my-deal"];
