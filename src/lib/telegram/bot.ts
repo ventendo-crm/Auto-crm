@@ -167,16 +167,16 @@ export async function sendTelegramMessage(chatId: string, text: string): Promise
   return sendTelegramMessageWithToken(token, chatId, text);
 }
 
-export async function sendTelegramDocumentWithToken(params: {
+async function sendTelegramDocumentBytes(params: {
   token: string;
   chatId: string;
-  filePath: string;
+  bytes: Buffer;
   fileName: string;
   caption?: string;
   contentType?: string;
 }): Promise<TelegramSendResult> {
+  const bytes = params.bytes;
   try {
-    const bytes = await readFile(params.filePath);
     const form = new FormData();
     form.append("chat_id", params.chatId);
     form.append(
@@ -217,6 +217,33 @@ export async function sendTelegramDocumentWithToken(params: {
     }
 
     return { ok: true, chatId: params.chatId };
+  } catch (error) {
+    return {
+      ok: false,
+      chatId: params.chatId,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+export async function sendTelegramDocumentWithToken(params: {
+  token: string;
+  chatId: string;
+  filePath: string;
+  fileName: string;
+  caption?: string;
+  contentType?: string;
+}): Promise<TelegramSendResult> {
+  try {
+    const bytes = await readFile(params.filePath);
+    return sendTelegramDocumentBytes({
+      token: params.token,
+      chatId: params.chatId,
+      bytes,
+      fileName: params.fileName,
+      caption: params.caption,
+      contentType: params.contentType,
+    });
   } catch (error) {
     return {
       ok: false,
@@ -276,10 +303,14 @@ async function loadTelegramMediaBytes(item: CompanyTelegramMediaItem): Promise<{
   bytes: Buffer;
   fileName: string;
   contentType: string;
-  kind: "photo" | "video";
+  kind: "photo" | "video" | "document";
 }> {
   const fileName = item.fileName.trim() || "file";
-  const kind = isPhotoMediaType(item.type) ? "photo" : "video";
+  const kind = isPhotoMediaType(item.type)
+    ? "photo"
+    : item.type === MediaType.PDF
+      ? "document"
+      : "video";
   const opened = await openStoredMediaFile(item.fileUrl, fileName);
   if (!opened.stream) {
     throw new Error("Не удалось прочитать медиафайл");
@@ -435,7 +466,7 @@ export async function sendCompanyTelegramMedia(params: {
     bytes: Buffer;
     fileName: string;
     contentType: string;
-    kind: "photo" | "video";
+    kind: "photo" | "video" | "document";
   }> = [];
 
   for (const item of params.items) {
@@ -455,14 +486,18 @@ export async function sendCompanyTelegramMedia(params: {
   }
 
   try {
-    const chunks: typeof loaded[] = [];
-    for (let index = 0; index < loaded.length; index += 10) {
-      chunks.push(loaded.slice(index, index + 10));
+    const visual = loaded.filter((item) => item.kind !== "document");
+    const documents = loaded.filter((item) => item.kind === "document");
+    const chunks: typeof visual[] = [];
+    for (let index = 0; index < visual.length; index += 10) {
+      chunks.push(visual.slice(index, index + 10));
     }
 
+    let captionUsed = false;
     for (let index = 0; index < chunks.length; index += 1) {
       const chunk = chunks[index];
-      const caption = index === 0 ? params.caption : undefined;
+      const caption = !captionUsed ? params.caption : undefined;
+      captionUsed = true;
 
       if (chunk.length === 1) {
         const item = chunk[0];
@@ -492,12 +527,31 @@ export async function sendCompanyTelegramMedia(params: {
 
       const groupResult = await sendTelegramMediaGroupWithToken({
         token: config.token,
-        items: chunk,
+        items: chunk.map((item) => ({
+          ...item,
+          kind: item.kind === "video" ? "video" : "photo",
+        })),
         chatId: params.chatId,
         caption,
       });
       if (!groupResult.ok) {
         return groupResult;
+      }
+    }
+
+    for (const item of documents) {
+      const caption = !captionUsed ? params.caption : undefined;
+      captionUsed = true;
+      const documentResult = await sendTelegramDocumentBytes({
+        token: config.token,
+        chatId: params.chatId,
+        bytes: item.bytes,
+        fileName: item.fileName,
+        contentType: item.contentType,
+        caption,
+      });
+      if (!documentResult.ok) {
+        return documentResult;
       }
     }
 

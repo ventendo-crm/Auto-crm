@@ -170,6 +170,13 @@ export function MediaPreviewDialog({
                 src={activeMedia.fileUrl}
                 alt={activeMedia.fileName}
               />
+            ) : activeMedia.type === MediaType.PDF ? (
+              <iframe
+                key={activeMedia.id}
+                src={activeMedia.fileUrl}
+                title={activeMedia.fileName}
+                className="h-[70dvh] w-full rounded-md bg-white"
+              />
             ) : (
               <video
                 key={activeMedia.id}

@@ -131,7 +131,10 @@ export async function restoreCompanyDealBackup(input: {
           fileName: safeFileName(media.fileName || "file"),
           buffer: bytes,
           contentType: guessMediaContentType(media.fileName || "file"),
-          mediaType: media.type === MediaType.VIDEO ? MediaType.VIDEO : MediaType.PHOTO,
+          mediaType:
+            media.type === MediaType.VIDEO || media.type === MediaType.PDF
+              ? media.type
+              : MediaType.PHOTO,
         });
         written.push({
           kind: "media",
@@ -493,7 +496,8 @@ async function createMediaRows(
     await tx.mediaFile.create({
       data: {
         id: stored.id,
-        type: item.type === MediaType.VIDEO ? MediaType.VIDEO : MediaType.PHOTO,
+        type:
+          item.type === MediaType.VIDEO || item.type === MediaType.PDF ? item.type : MediaType.PHOTO,
         fileName: safeFileName(item.fileName || "file"),
         fileUrl: stored.fileUrl,
         thumbnailUrl: stored.thumbnailUrl,
