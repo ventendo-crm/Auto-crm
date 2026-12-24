@@ -20,4 +20,8 @@
     <string name="widget_overdue">Просрочено</string>
     <string name="widget_today">Сегодня</string>
     <string name="widget_customs">Таможня</string>
+    <string name="calendar_widget_name">Календарь</string>
+    <string name="calendar_widget_description">Таможня и ожидаемое прибытие. Размер как у виджета «Сегодня».</string>
+    <string name="calendar_widget_today">Сегодня</string>
+    <string name="calendar_widget_empty">В этот день дат нет</string>
 </resources>
