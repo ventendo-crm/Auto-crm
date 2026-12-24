@@ -11,6 +11,13 @@ import {
 } from "@/components/calculator/customs-calculator";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -29,6 +36,8 @@ import {
   formatOfferCarYearInput,
   formatOfferMileageInput,
   isOfferVideoFileName,
+  offerCarsDiffer,
+  offerCarsLabel,
   parseOfferCarYear,
   parseOfferMileageKm,
   parseOfferShareTokenFromInput,
@@ -53,8 +62,6 @@ const STORAGE_EQUIPMENT = "crm-offer-equipment";
 const STORAGE_MILEAGE = "crm-offer-mileage";
 const STORAGE_CAR_YEAR = "crm-offer-car-year";
 const STORAGE_CALC = "crm-offer-calc";
-const STORAGE_LAST_TOKEN = "crm-offer-last-token";
-
 async function fileFromOfferUrl(url: string, fileName: string): Promise<File> {
   const response = await fetch(url, { cache: "no-store" });
   if (!response.ok) {
@@ -357,6 +364,12 @@ export function CalculatorOfferWorkspace() {
   const [opening, setOpening] = useState(false);
   const [openLinkInput, setOpenLinkInput] = useState("");
   const [draftHydrated, setDraftHydrated] = useState(false);
+  const [replacePrompt, setReplacePrompt] = useState<{
+    fromLabel: string;
+    toLabel: string;
+    list: OfferVariant[];
+    token: string;
+  } | null>(null);
   const busy = sharing || switching || updating || opening;
   const activeIdRef = useRef(activeId);
   activeIdRef.current = activeId;
@@ -426,64 +439,8 @@ export function CalculatorOfferWorkspace() {
   };
 
   useEffect(() => {
-    let cancelled = false;
-    const lastToken = (() => {
-      try {
-        return sessionStorage.getItem(STORAGE_LAST_TOKEN) ?? "";
-      } catch {
-        return "";
-      }
-    })();
-    if (lastToken) {
-      setOpenLinkInput(lastToken);
-      setOpening(true);
-      void variantsFromOwnedOffer(lastToken)
-        .then((loaded) => {
-          if (cancelled) {
-            loaded.variants.forEach((variant) => {
-              variant.photos.forEach((photo) => URL.revokeObjectURL(photo.previewUrl));
-            });
-            return;
-          }
-          variantsRef.current.forEach((variant) => {
-            variant.photos.forEach((photo) => URL.revokeObjectURL(photo.previewUrl));
-          });
-          setSelectionTitle(loaded.selectionTitle);
-          let sessionCalc: CustomsCalculatorInput | null = null;
-          try {
-            sessionCalc = parseOfferCalcInput(sessionStorage.getItem(STORAGE_CALC));
-          } catch {
-            sessionCalc = null;
-          }
-          setVariants(
-            sessionCalc
-              ? loaded.variants.map((variant, index) =>
-                  index === 0
-                    ? { ...variant, calcInput: sessionCalc, calcEpoch: variant.calcEpoch + 1 }
-                    : variant,
-                )
-              : loaded.variants,
-          );
-          setActiveId(loaded.variants[0]!.id);
-          setCreatedLink(resolvePublicOfferAbsoluteUrl(lastToken));
-          setCreatedToken(lastToken);
-        })
-        .catch(() => {
-          if (!cancelled) restoreDraftFromSession();
-        })
-        .finally(() => {
-          if (!cancelled) {
-            setOpening(false);
-            setDraftHydrated(true);
-          }
-        });
-      return () => {
-        cancelled = true;
-      };
-    }
     restoreDraftFromSession();
     setDraftHydrated(true);
-    return undefined;
   }, []);
 
   useEffect(() => {
@@ -757,11 +714,6 @@ export function CalculatorOfferWorkspace() {
     }
     setCreatedLink(url);
     setCreatedToken(created.token);
-    try {
-      sessionStorage.setItem(STORAGE_LAST_TOKEN, created.token);
-    } catch {
-      // ignore
-    }
     setOpenLinkInput(created.token);
     return { url, items };
   };
@@ -799,12 +751,18 @@ export function CalculatorOfferWorkspace() {
     }
     setCreatedLink(url);
     setCreatedToken(updated.token);
-    try {
-      sessionStorage.setItem(STORAGE_LAST_TOKEN, updated.token);
-    } catch {
-      // ignore
-    }
     return { url, items };
+  };
+
+  const finishOfferLinkUpdate = async (list: OfferVariant[], token: string) => {
+    const { items } = await updateExistingOfferLink(list, token);
+    toast.success(items.length > 1 ? "Подборка обновлена" : "Ссылка обновлена", {
+      description: "Клиент откроет ту же страницу. Срок снова 30 дней.",
+      duration: 6000,
+    });
+    requestAnimationFrame(() => {
+      document.getElementById("offer-created-link")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
   };
 
   const handleShare = async () => {
@@ -886,14 +844,52 @@ export function CalculatorOfferWorkspace() {
     try {
       const list = await snapshotAll();
       setVariants(list);
-      const { items } = await updateExistingOfferLink(list, createdToken);
-      toast.success(items.length > 1 ? "Подборка обновлена" : "Ссылка обновлена", {
-        description: "Клиент откроет ту же страницу. Срок снова 30 дней.",
-        duration: 6000,
-      });
-      requestAnimationFrame(() => {
-        document.getElementById("offer-created-link")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      });
+      const items = collectFilledItems(list);
+      if (items.length === 0) {
+        throw new Error("Добавьте марку, комплектацию, описание, ссылку, фото, видео или расчёт");
+      }
+      const stored = await api.calculatorOffers.get(createdToken);
+      if (
+        offerCarsDiffer(
+          {
+            selectionTitle: stored.selectionTitle,
+            vehicleTitles: stored.items.map((item) => item.vehicleTitle),
+          },
+          {
+            selectionTitle,
+            vehicleTitles: items.map((item) => item.vehicleTitle),
+          },
+        )
+      ) {
+        setReplacePrompt({
+          fromLabel: offerCarsLabel(
+            stored.selectionTitle,
+            stored.items.map((item) => item.vehicleTitle),
+          ),
+          toLabel: offerCarsLabel(
+            selectionTitle,
+            items.map((item) => item.vehicleTitle),
+          ),
+          list,
+          token: createdToken,
+        });
+        return;
+      }
+      await finishOfferLinkUpdate(list, createdToken);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Не удалось обновить ссылку");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const confirmReplaceOfferCars = async () => {
+    if (!replacePrompt) return;
+    const pending = replacePrompt;
+    setReplacePrompt(null);
+    setUpdating(true);
+    try {
+      await finishOfferLinkUpdate(pending.list, pending.token);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Не удалось обновить ссылку");
     } finally {
@@ -920,11 +916,6 @@ export function CalculatorOfferWorkspace() {
       setCreatedLink(url);
       setCreatedToken(token);
       setOpenLinkInput(token);
-      try {
-        sessionStorage.setItem(STORAGE_LAST_TOKEN, token);
-      } catch {
-        // ignore
-      }
       toast.success("Подборка открыта", {
         description: "Правите форму и нажмите Обновить ссылку — клиент увидит ту же страницу.",
         duration: 7000,
@@ -1002,7 +993,7 @@ export function CalculatorOfferWorkspace() {
           <CardTitle className="text-base">Подбор авто</CardTitle>
           <p className="text-sm text-muted-foreground">
             Одно или несколько авто: фото, видео, комплектация и расчёт. Клиенту уходит одна ссылка на 30 дней.
-            Уже отправленную ссылку можно открыть и обновить.
+            Новая подборка открывается без прошлой ссылки. Уже отправленную откройте по адресу и обновите.
           </p>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -1034,7 +1025,7 @@ export function CalculatorOfferWorkspace() {
             </div>
             <p className="text-xs text-muted-foreground">
               Подтянется подборка. Правки сохраняйте кнопкой «Обновить ссылку» — адрес для клиента не
-              изменится.
+              изменится. После обновления страницы ссылка сама не откроется.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1326,7 +1317,8 @@ export function CalculatorOfferWorkspace() {
             <p className="text-sm font-medium">Ссылка клиенту · 30 дней</p>
             <p className="break-all text-xs text-muted-foreground">{createdLink}</p>
             <p className="text-xs text-muted-foreground">
-              «Обновить ссылку» сохраняет правки сюда. «Поделиться» создаст новую ссылку.
+              «Обновить ссылку» сохраняет правки сюда. Если в форме другое авто, сначала спросим
+              подтверждение. «Поделиться» создаст новую ссылку.
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
@@ -1408,6 +1400,26 @@ export function CalculatorOfferWorkspace() {
           </Button>
         </div>
       </div>
+
+      <Dialog open={Boolean(replacePrompt)} onOpenChange={(open) => !open && setReplacePrompt(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>На ссылке другое авто</DialogTitle>
+            <DialogDescription>
+              Сейчас клиент по этой ссылке видит «{replacePrompt?.fromLabel}». В форме «
+              {replacePrompt?.toLabel}». Если обновить ссылку, прежнее авто с неё пропадёт.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" onClick={() => setReplacePrompt(null)}>
+              Отмена
+            </Button>
+            <Button type="button" variant="brand" onClick={() => void confirmReplaceOfferCars()}>
+              Заменить авто на ссылке
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

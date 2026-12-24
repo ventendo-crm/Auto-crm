@@ -13,6 +13,8 @@ import {
   parseOfferShareTokenFromInput,
   publicOfferFilePath,
   isOfferVideoFileName,
+  offerCarsDiffer,
+  offerCarsLabel,
 } from "@/lib/calculator/offer-share";
 
 describe("offer link captions", () => {
@@ -85,6 +87,47 @@ describe("offer share token from pasted text", () => {
   it("rejects short or empty input", () => {
     assert.equal(parseOfferShareTokenFromInput(""), null);
     assert.equal(parseOfferShareTokenFromInput("/o/abc"), null);
+  });
+});
+
+describe("offer car identity before updating a link", () => {
+  it("treats the same car title as the same offer", () => {
+    assert.equal(
+      offerCarsDiffer(
+        { selectionTitle: "", vehicleTitles: ["Toyota Bz3x"] },
+        { selectionTitle: "Для клиента", vehicleTitles: ["  toyota   bz3x "] },
+      ),
+      false,
+    );
+  });
+
+  it("asks before replacing a different car or a different set of cars", () => {
+    assert.equal(
+      offerCarsDiffer(
+        { selectionTitle: "", vehicleTitles: ["Toyota Bz3x"] },
+        { selectionTitle: "", vehicleTitles: ["Volkswagen Tharu"] },
+      ),
+      true,
+    );
+    assert.equal(
+      offerCarsDiffer(
+        { selectionTitle: "Для Ивана", vehicleTitles: ["Li L7"] },
+        { selectionTitle: "Для Ивана", vehicleTitles: ["Li L7", "Zeekr 001"] },
+      ),
+      true,
+    );
+  });
+
+  it("compares selection titles when car names are empty", () => {
+    assert.equal(
+      offerCarsDiffer(
+        { selectionTitle: "Toyota", vehicleTitles: [""] },
+        { selectionTitle: "Volkswagen", vehicleTitles: [null] },
+      ),
+      true,
+    );
+    assert.equal(offerCarsLabel("", ["Toyota Bz3x"]), "Toyota Bz3x");
+    assert.equal(offerCarsLabel("Для Ивана", ["Li L7", "Zeekr 001"]), "Li L7, Zeekr 001");
   });
 });
 
