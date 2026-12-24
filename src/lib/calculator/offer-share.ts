@@ -266,6 +266,34 @@ export function buildSelectionLinkClipboard(
   return `${buildSelectionLinkCaption(input)}\n\n${url}`;
 }
 
+function normalizeOfferCarName(value: string | null | undefined): string {
+  return (value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("ru-RU");
+}
+
+export function offerCarsLabel(
+  selectionTitle: string | null | undefined,
+  vehicleTitles: Array<string | null | undefined>,
+): string {
+  const cars = vehicleTitles.map((title) => (title ?? "").trim()).filter(Boolean);
+  if (cars.length === 1) return cars[0]!;
+  if (cars.length > 1) return cars.join(", ");
+  const selection = (selectionTitle ?? "").trim();
+  return selection || "без названия";
+}
+
+/** Другое авто на ссылке: другое название, другой состав или другое число машин. */
+export function offerCarsDiffer(
+  stored: { selectionTitle?: string | null; vehicleTitles: Array<string | null | undefined> },
+  form: { selectionTitle?: string | null; vehicleTitles: Array<string | null | undefined> },
+): boolean {
+  const storedCars = stored.vehicleTitles.map(normalizeOfferCarName);
+  const formCars = form.vehicleTitles.map(normalizeOfferCarName);
+  if (storedCars.length !== formCars.length) return true;
+  if (storedCars.some((title, index) => title !== formCars[index])) return true;
+  if (storedCars.some(Boolean) || formCars.some(Boolean)) return false;
+  return normalizeOfferCarName(stored.selectionTitle) !== normalizeOfferCarName(form.selectionTitle);
+}
+
 export function sanitizeOfferHttpUrl(value: string): string | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
