@@ -4,6 +4,7 @@ import { ClipboardPaste, Copy, FolderOpen, ImagePlus, Loader2, Plus, RefreshCw, 
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { toast } from "sonner";
 import { AddOfferToDealButton } from "@/components/calculator/add-offer-to-deal-button";
+import { mediaVideoPreviewSrc } from "@/components/media/media-thumb";
 import {
   CustomsCalculator,
   type CalculatorCaptureApi,
@@ -21,10 +22,13 @@ import {
   OFFER_MAX_ITEMS,
   OFFER_MAX_PHOTOS,
   OFFER_MAX_TOTAL_BYTES,
+  OFFER_MAX_VIDEO_BYTES,
+  OFFER_MEDIA_ACCEPT,
   OFFER_SELECTION_TITLE_MAX,
   OFFER_VEHICLE_TITLE_MAX,
   formatOfferCarYearInput,
   formatOfferMileageInput,
+  isOfferVideoFileName,
   parseOfferCarYear,
   parseOfferMileageKm,
   parseOfferShareTokenFromInput,
@@ -40,6 +44,7 @@ import { useCompanyWorkspace } from "@/hooks/use-company-workspace";
 import { cn, formatCurrency } from "@/lib/utils";
 
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
+const MAX_VIDEO_BYTES = OFFER_MAX_VIDEO_BYTES;
 const STORAGE_DESCRIPTION = "crm-offer-description";
 const STORAGE_TITLE = "crm-offer-vehicle-title";
 const STORAGE_LINK = "crm-offer-link";
@@ -56,7 +61,12 @@ async function fileFromOfferUrl(url: string, fileName: string): Promise<File> {
     throw new Error("Не удалось загрузить файлы подборки");
   }
   const blob = await response.blob();
-  const type = blob.type && blob.type.startsWith("image/") ? blob.type : "image/jpeg";
+  const type =
+    blob.type && (blob.type.startsWith("image/") || blob.type.startsWith("video/"))
+      ? blob.type
+      : isOfferVideoFileName(fileName)
+        ? "video/mp4"
+        : "image/jpeg";
   return new File([blob], fileName, { type });
 }
 
@@ -93,6 +103,15 @@ type OfferVariant = {
 
 function isImageFile(file: File) {
   return file.type.startsWith("image/");
+}
+
+function isOfferMediaFile(file: File) {
+  if (file.type.startsWith("image/") || file.type.startsWith("video/")) return true;
+  return /\.(jpe?g|png|webp|gif|mp4|webm|mov|m4v|3gp|3gpp)$/i.test(file.name);
+}
+
+function isVideoOfferFile(file: File) {
+  return file.type.startsWith("video/") || isOfferVideoFileName(file.name);
 }
 
 function extensionForImageType(type: string) {
@@ -551,22 +570,24 @@ export function CalculatorOfferWorkspace() {
   };
 
   const addPhotos = (fileList: FileList | File[]) => {
-    const incoming = Array.from(fileList).filter(isImageFile);
+    const incoming = Array.from(fileList).filter(isOfferMediaFile);
     if (incoming.length === 0) {
-      toast.error("Можно добавить только фото");
+      toast.error("Можно добавить фото или видео");
       return 0;
     }
 
     const room = OFFER_MAX_PHOTOS - active.photos.length;
     if (room <= 0) {
-      toast.error(`Не больше ${OFFER_MAX_PHOTOS} фото`);
+      toast.error(`Не больше ${OFFER_MAX_PHOTOS} фото и видео`);
       return 0;
     }
 
     const accepted: OfferPhoto[] = [];
     for (const file of incoming.slice(0, room)) {
-      if (file.size > MAX_PHOTO_BYTES) {
-        toast.error(`«${file.name}» больше 8 МБ`);
+      const video = isVideoOfferFile(file);
+      const limit = video ? MAX_VIDEO_BYTES : MAX_PHOTO_BYTES;
+      if (file.size > limit) {
+        toast.error(video ? `«${file.name}» больше 80 МБ` : `«${file.name}» больше 8 МБ`);
         continue;
       }
       accepted.push({
@@ -577,7 +598,7 @@ export function CalculatorOfferWorkspace() {
     }
 
     if (incoming.length > room) {
-      toast.error(`Добавлены первые ${room} фото, лимит ${OFFER_MAX_PHOTOS}`);
+      toast.error(`Добавлены первые ${room} файлов, лимит ${OFFER_MAX_PHOTOS}`);
     }
     if (accepted.length > 0) {
       updateActive({ photos: [...active.photos, ...accepted] });
@@ -588,7 +609,7 @@ export function CalculatorOfferWorkspace() {
 
   const handleAddFromClipboard = async () => {
     if (active.photos.length >= OFFER_MAX_PHOTOS) {
-      toast.error(`Не больше ${OFFER_MAX_PHOTOS} фото`);
+      toast.error(`Не больше ${OFFER_MAX_PHOTOS} фото и видео`);
       return;
     }
     setPastingPhotos(true);
@@ -706,7 +727,7 @@ export function CalculatorOfferWorkspace() {
   const publishOfferLink = async (list: OfferVariant[]) => {
     const items = collectFilledItems(list);
     if (items.length === 0) {
-      throw new Error("Добавьте марку, комплектацию, описание, ссылку, фото или расчёт");
+      throw new Error("Добавьте марку, комплектацию, описание, ссылку, фото, видео или расчёт");
     }
 
     const files = items.flatMap((item) => [
@@ -715,7 +736,7 @@ export function CalculatorOfferWorkspace() {
     ]);
     const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
     if (totalBytes > OFFER_MAX_TOTAL_BYTES) {
-      throw new Error("Слишком большой набор файлов — уберите часть фото");
+      throw new Error("Слишком большой набор файлов — уберите часть фото или видео");
     }
 
     const created = await api.calculatorOffers.create({
@@ -748,7 +769,7 @@ export function CalculatorOfferWorkspace() {
   const updateExistingOfferLink = async (list: OfferVariant[], token: string) => {
     const items = collectFilledItems(list);
     if (items.length === 0) {
-      throw new Error("Добавьте марку, комплектацию, описание, ссылку, фото или расчёт");
+      throw new Error("Добавьте марку, комплектацию, описание, ссылку, фото, видео или расчёт");
     }
 
     const files = items.flatMap((item) => [
@@ -757,7 +778,7 @@ export function CalculatorOfferWorkspace() {
     ]);
     const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
     if (totalBytes > OFFER_MAX_TOTAL_BYTES) {
-      throw new Error("Слишком большой набор файлов — уберите часть фото");
+      throw new Error("Слишком большой набор файлов — уберите часть фото или видео");
     }
 
     const updated = await api.calculatorOffers.update(token, {
@@ -793,7 +814,7 @@ export function CalculatorOfferWorkspace() {
       setVariants(list);
       const items = collectFilledItems(list);
       if (items.length === 0) {
-        toast.error("Добавьте марку, комплектацию, описание, ссылку, фото или расчёт");
+        toast.error("Добавьте марку, комплектацию, описание, ссылку, фото, видео или расчёт");
         return;
       }
 
@@ -980,7 +1001,7 @@ export function CalculatorOfferWorkspace() {
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Подбор авто</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Одно или несколько авто: фото, комплектация и расчёт. Клиенту уходит одна ссылка на 30 дней.
+            Одно или несколько авто: фото, видео, комплектация и расчёт. Клиенту уходит одна ссылка на 30 дней.
             Уже отправленную ссылку можно открыть и обновить.
           </p>
         </CardHeader>
@@ -1072,7 +1093,7 @@ export function CalculatorOfferWorkspace() {
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Label htmlFor="offer-photos">
-                Фото ({active.photos.length}/{OFFER_MAX_PHOTOS})
+                Фото и видео ({active.photos.length}/{OFFER_MAX_PHOTOS})
               </Label>
               <Button
                 type="button"
@@ -1090,13 +1111,13 @@ export function CalculatorOfferWorkspace() {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Скопируйте картинку на сайте и нажмите кнопку или Ctrl+V (⌘V). Сохранять файл не нужно.
+              Фото — до 8 МБ, видео — до 80 МБ. Скопируйте картинку на сайте и нажмите кнопку или Ctrl+V (⌘V). Сохранять файл не нужно.
             </p>
             <input
               ref={photoInputRef}
               id="offer-photos"
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
+              accept={OFFER_MEDIA_ACCEPT}
               multiple
               className="sr-only"
               onChange={(event) => {
@@ -1107,12 +1128,22 @@ export function CalculatorOfferWorkspace() {
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
               {active.photos.map((photo) => (
                 <div key={photo.id} className="relative aspect-square overflow-hidden rounded-lg border bg-muted">
-                  <img src={photo.previewUrl} alt="" className="h-full w-full object-cover" />
+                  {isVideoOfferFile(photo.file) ? (
+                    <video
+                      src={mediaVideoPreviewSrc(photo.previewUrl)}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <img src={photo.previewUrl} alt="" className="h-full w-full object-cover" />
+                  )}
                   <button
                     type="button"
                     className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white"
                     onClick={() => removePhoto(photo.id)}
-                    aria-label="Удалить фото"
+                    aria-label={isVideoOfferFile(photo.file) ? "Удалить видео" : "Удалить фото"}
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>

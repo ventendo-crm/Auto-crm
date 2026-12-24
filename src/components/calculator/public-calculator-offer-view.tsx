@@ -15,6 +15,7 @@ import {
 import {
   formatOfferCarYear,
   formatOfferMileageKm,
+  isOfferVideoFileName,
   type PublicCalculatorOffer,
   type PublicCalculatorOfferItem,
 } from "@/lib/calculator/offer-share";
@@ -79,13 +80,20 @@ function OfferItemBlocks({
   estimateOpen: boolean;
   onEstimateOpenChange: (open: boolean) => void;
 }) {
-  const photoLabels = item.photoUrls.map((_, index) => `Фото ${index + 1}`);
+  const mediaItems = item.photoUrls.map((src, index) => {
+    const video = isOfferVideoFileName(src);
+    return {
+      src,
+      type: video ? ("video" as const) : ("photo" as const),
+      label: video ? `Видео ${index + 1}` : `Фото ${index + 1}`,
+    };
+  });
 
   return (
     <>
       {[
         item.photoUrls.length > 0 ? (
-          <SwipeGallery key="photos" images={item.photoUrls} labels={photoLabels} />
+          <SwipeGallery key="photos" items={mediaItems} />
         ) : null,
         (item.equipment ?? []).length > 0 || item.description ? (
           <section key="description" className="space-y-3">

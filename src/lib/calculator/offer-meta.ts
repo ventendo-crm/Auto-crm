@@ -4,7 +4,7 @@ import { parseOfferCarYear, parseOfferMileageKm } from "@/lib/calculator/offer-s
 import type { CustomsCalculatorInput } from "@/lib/customs-calculator";
 
 export const SAFE_OFFER_FILE =
-  /^(?:i\d{2}-)?(?:photo-\d{2}|estimate)\.(jpe?g|png|webp|gif)$/;
+  /^(?:i\d{2}-)?(?:photo-\d{2}\.(?:jpe?g|png|webp|gif|mp4|webm|mov|m4v|3gp|3gpp)|estimate\.(?:jpe?g|png))$/;
 
 export type OfferItemMeta = {
   vehicleTitle: string | null;
