@@ -126,7 +126,10 @@ class MainActivity : AppCompatActivity() {
 
         webAppBridge = WebAppBridge(
             onRefreshPolicyChanged = { runOnUiThread { updateSwipeRefreshState() } },
-            onTasksChanged = { TodayWidgetProvider.refresh(applicationContext) },
+            onTasksChanged = {
+                TodayWidgetProvider.refresh(applicationContext)
+                CalendarWidgetProvider.refresh(applicationContext)
+            },
         )
         webAppBridge.onDataDownload = { dataUrl ->
             runOnUiThread { saveDataDownload(dataUrl) }
@@ -168,11 +171,13 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         PushRegistrar.syncIfLoggedIn(this)
         TodayWidgetProvider.refresh(this)
+        CalendarWidgetProvider.refresh(this)
         injectScrollTracker()
     }
 
     override fun onPause() {
         TodayWidgetProvider.refresh(this)
+        CalendarWidgetProvider.refresh(this)
         super.onPause()
     }
 
