@@ -1,7 +1,10 @@
 export const OFFER_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const OFFER_MAX_PHOTOS = 15;
 export const OFFER_MAX_PHOTO_BYTES = 8 * 1024 * 1024;
+export const OFFER_MAX_VIDEO_BYTES = 80 * 1024 * 1024;
 export const OFFER_MAX_TOTAL_BYTES = 90 * 1024 * 1024;
+export const OFFER_MEDIA_ACCEPT =
+  "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,video/3gpp,video/x-m4v,video/*,.mp4,.webm,.mov,.m4v,.3gp";
 export const OFFER_MAX_ITEMS = 8;
 export const OFFER_DESCRIPTION_MAX = 4000;
 export const OFFER_VEHICLE_TITLE_MAX = 120;
@@ -180,6 +183,11 @@ export type StaffCalculatorOffer = {
 
 export function publicOfferPath(token: string): string {
   return `/o/${token}`;
+}
+
+export function isOfferVideoFileName(fileName: string): boolean {
+  const path = fileName.split("?")[0]?.split("#")[0] ?? fileName;
+  return /\.(mp4|webm|mov|m4v|3gp|3gpp)$/i.test(path);
 }
 
 export function publicOfferFilePath(token: string, fileName: string, revision?: string | null): string {

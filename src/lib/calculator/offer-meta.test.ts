@@ -126,6 +126,12 @@ describe("offer file names", () => {
     assert.equal(assertSafeOfferFileName("estimate.jpg"), "estimate.jpg");
     assert.equal(assertSafeOfferFileName("i01-photo-02.webp"), "i01-photo-02.webp");
     assert.equal(assertSafeOfferFileName("i08-estimate.jpg"), "i08-estimate.jpg");
+    assert.equal(assertSafeOfferFileName("i01-photo-03.mp4"), "i01-photo-03.mp4");
+    assert.equal(assertSafeOfferFileName("photo-02.mov"), "photo-02.mov");
+  });
+
+  it("rejects a video name used as the estimate picture", () => {
+    assert.throws(() => assertSafeOfferFileName("estimate.mp4"));
   });
 
   it("rejects path traversal", () => {

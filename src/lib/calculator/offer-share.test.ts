@@ -12,6 +12,7 @@ import {
   parseOfferMileageKm,
   parseOfferShareTokenFromInput,
   publicOfferFilePath,
+  isOfferVideoFileName,
 } from "@/lib/calculator/offer-share";
 
 describe("offer link captions", () => {
@@ -84,6 +85,14 @@ describe("offer share token from pasted text", () => {
   it("rejects short or empty input", () => {
     assert.equal(parseOfferShareTokenFromInput(""), null);
     assert.equal(parseOfferShareTokenFromInput("/o/abc"), null);
+  });
+});
+
+describe("offer video file names", () => {
+  it("recognizes a video even when the public link has a revision", () => {
+    assert.equal(isOfferVideoFileName("i01-photo-02.mp4"), true);
+    assert.equal(isOfferVideoFileName("/api/public/offers/token/files/i01-photo-02.mov?v=1"), true);
+    assert.equal(isOfferVideoFileName("i01-photo-01.jpg"), false);
   });
 });
 

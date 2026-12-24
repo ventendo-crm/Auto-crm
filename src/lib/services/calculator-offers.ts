@@ -17,6 +17,7 @@ import {
   OFFER_MAX_PHOTO_BYTES,
   OFFER_MAX_PHOTOS,
   OFFER_MAX_TOTAL_BYTES,
+  OFFER_MAX_VIDEO_BYTES,
   OFFER_SELECTION_TITLE_MAX,
   OFFER_TTL_MS,
   OFFER_VEHICLE_TITLE_MAX,
@@ -34,6 +35,7 @@ import {
 import type { AuthUser } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { getCompanyWorkspaceSettings } from "@/lib/services/company-workspace";
+import { parseByteRange } from "@/lib/storage/http-range";
 import { guessUploadContentType, localUploadsDir, uploadContentDisposition } from "@/lib/storage/local-uploads";
 import {
   getCompanyMaxConfig,
@@ -48,6 +50,16 @@ import {
 } from "@/lib/telegram/bot";
 
 const ALLOWED_PHOTO_MIME = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+const ALLOWED_VIDEO_MIME = new Set([
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+  "video/3gpp",
+  "video/3gpp2",
+  "video/x-m4v",
+  "video/m4v",
+]);
+const VIDEO_EXTENSIONS = new Set(["mp4", "webm", "mov", "m4v", "3gp", "3gpp"]);
 
 export { assertSafeOfferFileName, normalizeOfferMeta };
 
@@ -72,7 +84,41 @@ function extensionForMime(mime: string, fallback = "jpg"): string {
   if (mime === "image/webp") return "webp";
   if (mime === "image/gif") return "gif";
   if (mime === "image/jpeg") return "jpg";
+  if (mime === "video/mp4") return "mp4";
+  if (mime === "video/webm") return "webm";
+  if (mime === "video/quicktime") return "mov";
+  if (mime === "video/x-m4v" || mime === "video/m4v") return "m4v";
+  if (mime === "video/3gpp" || mime === "video/3gpp2") return "3gp";
   return fallback;
+}
+
+function fileExtension(fileName: string): string {
+  return fileName.split(".").pop()?.toLowerCase() ?? "";
+}
+
+function offerUploadMime(file: File): string {
+  const raw = file.type.trim().toLowerCase();
+  if (raw && raw !== "application/octet-stream" && raw !== "binary/octet-stream") return raw;
+  return guessUploadContentType(file.name);
+}
+
+function offerMediaKind(file: File): "photo" | "video" | null {
+  const mime = offerUploadMime(file);
+  if (ALLOWED_PHOTO_MIME.has(mime)) return "photo";
+  if (ALLOWED_VIDEO_MIME.has(mime)) return "video";
+  const ext = fileExtension(file.name);
+  if (ext === "jpg" || ext === "jpeg" || ext === "png" || ext === "webp" || ext === "gif") return "photo";
+  if (VIDEO_EXTENSIONS.has(ext)) return "video";
+  return null;
+}
+
+function offerStoredExtension(file: File, kind: "photo" | "video"): string {
+  const ext = fileExtension(file.name);
+  if (kind === "video" && VIDEO_EXTENSIONS.has(ext)) return ext === "3gpp" ? "3gp" : ext;
+  if (kind === "photo" && (ext === "jpg" || ext === "jpeg" || ext === "png" || ext === "webp" || ext === "gif")) {
+    return ext === "jpeg" ? "jpg" : ext;
+  }
+  return extensionForMime(offerUploadMime(file), kind === "video" ? "mp4" : "jpg");
 }
 
 async function readOfferMeta(dir: string): Promise<OfferMetaV2> {
@@ -217,12 +263,15 @@ function validateOfferItemFiles(item: ParsedOfferItem) {
   }
   let totalBytes = 0;
   for (const photo of item.photos) {
-    if (photo.size > OFFER_MAX_PHOTO_BYTES) {
+    const kind = offerMediaKind(photo);
+    if (!kind) {
+      throw new Error("Допустимы фото JPEG, PNG, WebP, GIF и видео MP4, WebM, MOV");
+    }
+    if (kind === "photo" && photo.size > OFFER_MAX_PHOTO_BYTES) {
       throw new Error("Каждое фото должно быть до 8 МБ");
     }
-    const mime = photo.type || guessUploadContentType(photo.name);
-    if (!ALLOWED_PHOTO_MIME.has(mime)) {
-      throw new Error("Допустимы JPEG, PNG, WebP или GIF");
+    if (kind === "video" && photo.size > OFFER_MAX_VIDEO_BYTES) {
+      throw new Error("Каждое видео должно быть до 80 МБ");
     }
     totalBytes += photo.size;
   }
@@ -257,7 +306,7 @@ export function parseCalculatorOfferForm(
   const parsedItems = parseIndexedOfferItems(formData) ?? [parseLegacyOfferItem(formData)];
   const items = parsedItems.filter(itemHasContent);
   if (items.length === 0) {
-    throw new Error("Добавьте марку, комплектацию, описание, фото или расчёт");
+    throw new Error("Добавьте марку, комплектацию, описание, фото, видео или расчёт");
   }
   if (items.length > OFFER_MAX_ITEMS) {
     throw new Error(`Не больше ${OFFER_MAX_ITEMS} авто в одной подборке`);
@@ -268,7 +317,7 @@ export function parseCalculatorOfferForm(
     totalBytes += validateOfferItemFiles(item);
   }
   if (totalBytes > OFFER_MAX_TOTAL_BYTES) {
-    throw new Error("Слишком большой набор файлов — уберите часть фото");
+    throw new Error("Слишком большой набор файлов — уберите часть фото или видео");
   }
 
   return { selectionTitle, items };
@@ -291,8 +340,8 @@ async function materializeOfferDir(params: {
     const prefix = `i${String(itemIndex + 1).padStart(2, "0")}-`;
     const savedPhotos: string[] = [];
     for (const [photoIndex, photo] of item.photos.entries()) {
-      const mime = photo.type || guessUploadContentType(photo.name);
-      const ext = extensionForMime(mime);
+      const kind = offerMediaKind(photo) ?? "photo";
+      const ext = offerStoredExtension(photo, kind);
       const fileName = `${prefix}photo-${String(photoIndex + 1).padStart(2, "0")}.${ext}`;
       assertSafeOfferFileName(fileName);
       await writeFile(path.join(params.dir, fileName), Buffer.from(await photo.arrayBuffer()));
@@ -479,12 +528,15 @@ export async function getPublicCalculatorOffer(token: string): Promise<PublicCal
 export async function openPublicOfferFile(
   token: string,
   fileName: string,
+  rangeHeader?: string | null,
 ): Promise<{
-  stream: ReadableStream;
+  stream: ReadableStream | null;
   contentType: string;
   fileName: string;
   size: number;
   downloadName: string;
+  range: { start: number; end: number } | null;
+  status: 200 | 206 | 416;
 }> {
   if (!isOfferShareToken(token)) {
     throw new Error("NOT_FOUND");
@@ -521,12 +573,30 @@ export async function openPublicOfferFile(
     throw new Error("NOT_FOUND");
   }
 
+  const size = fileStat.size;
+  const parsed = parseByteRange(rangeHeader, size);
+  if (parsed === "unsatisfiable") {
+    return {
+      stream: null,
+      contentType: guessUploadContentType(safeName),
+      fileName: safeName,
+      size,
+      downloadName: safeName,
+      range: null,
+      status: 416,
+    };
+  }
+
+  const start = parsed?.start ?? 0;
+  const end = parsed?.end ?? Math.max(size - 1, 0);
   return {
-    stream: Readable.toWeb(createReadStream(filePath)) as ReadableStream,
+    stream: Readable.toWeb(createReadStream(filePath, size > 0 ? { start, end } : undefined)) as ReadableStream,
     contentType: guessUploadContentType(safeName),
     fileName: safeName,
-    size: fileStat.size,
+    size,
     downloadName: safeName,
+    range: parsed,
+    status: parsed ? 206 : 200,
   };
 }
 
