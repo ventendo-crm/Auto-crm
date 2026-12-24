@@ -6,8 +6,10 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.webkit.CookieManager
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
@@ -54,6 +56,15 @@ class CalendarWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        publish(context, appWidgetManager, appWidgetId, cachedStatus(context))
+    }
+
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
         for (widgetId in appWidgetIds) {
@@ -66,6 +77,8 @@ class CalendarWidgetProvider : AppWidgetProvider() {
         private const val PREFS = "calendar_widget"
         private const val EVENTS_KEY = "events"
         private const val STATUS_KEY = "status"
+        private const val MARKS_MIN_HEIGHT = 220
+        private const val LIST_MIN_HEIGHT = 280
         const val ACTION_PREV = "ru.importcrm.app.CALENDAR_PREV"
         const val ACTION_NEXT = "ru.importcrm.app.CALENDAR_NEXT"
         const val ACTION_TODAY = "ru.importcrm.app.CALENDAR_TODAY"
@@ -185,8 +198,22 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             widgetId: Int,
             status: String?,
         ) {
+            val showList = widgetHeight(context, widgetId) >= LIST_MIN_HEIGHT
             manager.updateAppWidget(widgetId, render(context, widgetId, status))
-            manager.notifyAppWidgetViewDataChanged(widgetId, R.id.calendar_list)
+            if (showList) {
+                manager.notifyAppWidgetViewDataChanged(widgetId, R.id.calendar_list)
+            }
+        }
+
+        private fun widgetHeight(context: Context, widgetId: Int): Int {
+            val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(widgetId)
+            val portrait = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+            val height = if (portrait) {
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+            } else {
+                options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+            }
+            return if (height > 0) height else 180
         }
 
         private fun render(context: Context, widgetId: Int, status: String?): RemoteViews {
@@ -208,6 +235,18 @@ class CalendarWidgetProvider : AppWidgetProvider() {
 
             views.setViewVisibility(R.id.calendar_status, android.view.View.GONE)
             views.setViewVisibility(R.id.calendar_body, android.view.View.VISIBLE)
+
+            val height = widgetHeight(context, widgetId)
+            val showMarks = height >= MARKS_MIN_HEIGHT
+            val showList = height >= LIST_MIN_HEIGHT
+            views.setViewVisibility(
+                R.id.calendar_day_title,
+                if (showList) android.view.View.VISIBLE else android.view.View.GONE,
+            )
+            views.setViewVisibility(
+                R.id.calendar_day_panel,
+                if (showList) android.view.View.VISIBLE else android.view.View.GONE,
+            )
 
             val events = cachedEvents(context)
             val byDay = events.groupBy { it.dayKey }
@@ -246,7 +285,11 @@ class CalendarWidgetProvider : AppWidgetProvider() {
                     customs && arrival -> "● ●"
                     else -> dayEvents.size.toString()
                 }
-                views.setTextViewText(markId, mark)
+                views.setTextViewText(markId, if (showMarks) mark else "")
+                views.setViewVisibility(
+                    markId,
+                    if (showMarks) android.view.View.VISIBLE else android.view.View.GONE,
+                )
                 views.setTextColor(markId, if (customs) 0xFFE11D48.toInt() else 0xFF0284C7.toInt())
                 views.setInt(
                     cellId,
@@ -262,25 +305,27 @@ class CalendarWidgetProvider : AppWidgetProvider() {
                 views.setOnClickPendingIntent(cellId, dayIntent(context, widgetId, key, index))
             }
 
-            views.setTextViewText(R.id.calendar_day_title, dayTitle(selected))
-            views.setTextViewText(R.id.calendar_empty, context.getString(R.string.calendar_widget_empty))
-            views.setEmptyView(R.id.calendar_list, R.id.calendar_empty)
-            val service = Intent(context, CalendarWidgetService::class.java).apply {
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
-                data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
+            if (showList) {
+                views.setTextViewText(R.id.calendar_day_title, dayTitle(selected))
+                views.setTextViewText(R.id.calendar_empty, context.getString(R.string.calendar_widget_empty))
+                views.setEmptyView(R.id.calendar_list, R.id.calendar_empty)
+                val service = Intent(context, CalendarWidgetService::class.java).apply {
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+                    data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
+                }
+                views.setRemoteAdapter(R.id.calendar_list, service)
+                val templateFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+                val template = PendingIntent.getActivity(
+                    context,
+                    widgetId,
+                    Intent(context, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    },
+                    templateFlags,
+                )
+                views.setPendingIntentTemplate(R.id.calendar_list, template)
             }
-            views.setRemoteAdapter(R.id.calendar_list, service)
-            val templateFlags = PendingIntent.FLAG_UPDATE_CURRENT or
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
-            val template = PendingIntent.getActivity(
-                context,
-                widgetId,
-                Intent(context, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                },
-                templateFlags,
-            )
-            views.setPendingIntentTemplate(R.id.calendar_list, template)
             return views
         }
 
