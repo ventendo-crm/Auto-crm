@@ -466,6 +466,7 @@ export async function getPublicCalculatorOffer(token: string): Promise<PublicCal
     estimateUrl: item.estimateFile
       ? publicOfferFilePath(token, item.estimateFile, meta.expiresAt)
       : null,
+    calc: item.calc ?? null,
   }));
 
   return {
