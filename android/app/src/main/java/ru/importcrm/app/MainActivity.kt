@@ -2,9 +2,13 @@ package ru.importcrm.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.DownloadManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
 import android.content.ClipData
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
@@ -12,6 +16,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Message
 import android.provider.MediaStore
 import android.view.View
 import android.webkit.WebChromeClient.FileChooserParams
@@ -28,6 +33,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -89,6 +95,7 @@ class MainActivity : AppCompatActivity() {
             cameraOutputUri = null
             if (callback == null) return@registerForActivityResult
             if (result.resultCode == RESULT_OK && uri != null) {
+                grantChosenUris(arrayOf(uri))
                 callback.onReceiveValue(arrayOf(uri))
             } else {
                 callback.onReceiveValue(null)
@@ -100,7 +107,8 @@ class MainActivity : AppCompatActivity() {
             val callback = filePathCallback ?: return@registerForActivityResult
             filePathCallback = null
 
-            val uris = FileChooserParams.parseResult(result.resultCode, result.data)
+            val uris = ChooserResults.uris(result.resultCode, result.data)
+            if (uris != null) grantChosenUris(uris)
             callback.onReceiveValue(uris)
         }
 
@@ -120,6 +128,9 @@ class MainActivity : AppCompatActivity() {
             onRefreshPolicyChanged = { runOnUiThread { updateSwipeRefreshState() } },
             onTasksChanged = { TodayWidgetProvider.refresh(applicationContext) },
         )
+        webAppBridge.onDataDownload = { dataUrl ->
+            runOnUiThread { saveDataDownload(dataUrl) }
+        }
         webView.allowPullToRefresh = { webAppBridge.canPullToRefresh() }
         (webView.parent as? android.view.View)?.isNestedScrollingEnabled = true
         webView.addJavascriptInterface(webAppBridge, "ImportCrmAndroid")
@@ -273,6 +284,7 @@ class MainActivity : AppCompatActivity() {
             displayZoomControls = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             userAgentString = userAgentString + AppConfig.USER_AGENT_SUFFIX
+            setSupportMultipleWindows(true)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 // Проверка Safe Browsing перед каждым переходом добавляет секунды.
                 // Приложение открывает только свой сайт.
@@ -290,10 +302,11 @@ class MainActivity : AppCompatActivity() {
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
-                val host = uri.host.orEmpty()
-                val inApp = host == "importcrm.ru" || host.endsWith(".importcrm.ru")
-                val http = uri.scheme == "https" || uri.scheme == "http"
-                if (inApp && http) {
+                if (AppDownloads.shouldHandle(uri)) {
+                    startAppDownload(uri.toString(), webView.settings.userAgentString, null, null)
+                    return true
+                }
+                if (AppDownloads.isFirstParty(uri)) {
                     return false
                 }
                 openExternalUrl(uri.toString())
@@ -338,7 +351,46 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            startAppDownload(url, userAgent, contentDisposition, mimeType)
+        }
+
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onCreateWindow(
+                view: WebView,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: Message,
+            ): Boolean {
+                if (!isUserGesture) return false
+                val popup = WebView(this@MainActivity)
+                popup.settings.javaScriptEnabled = true
+                popup.webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        popupView: WebView,
+                        request: WebResourceRequest,
+                    ): Boolean {
+                        val uri = request.url
+                        when {
+                            AppDownloads.shouldHandle(uri) ->
+                                startAppDownload(uri.toString(), webView.settings.userAgentString, null, null)
+                            AppDownloads.isFirstParty(uri) -> webView.loadUrl(uri.toString())
+                            else -> openExternalUrl(uri.toString())
+                        }
+                        popupView.post { popupView.destroy() }
+                        return true
+                    }
+                }
+                popup.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+                    startAppDownload(url, userAgent, contentDisposition, mimeType)
+                    popup.post { popup.destroy() }
+                }
+                val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+                transport.webView = popup
+                resultMsg.sendToTarget()
+                return true
+            }
+
             override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
                 if (message.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
                     android.util.Log.e("ImportCRM-WebView", "${message.sourceId()}:${message.lineNumber()} ${message.message()}")
@@ -354,7 +406,6 @@ class MainActivity : AppCompatActivity() {
                 this@MainActivity.filePathCallback?.onReceiveValue(null)
                 this@MainActivity.filePathCallback = filePathCallback
 
-                val intent = fileChooserParams.createIntent()
                 val acceptTypes = fileChooserParams.acceptTypes
                     ?.flatMap { it.split(",") }
                     ?.map { it.trim().lowercase() }
@@ -383,20 +434,14 @@ class MainActivity : AppCompatActivity() {
                     return true
                 }
 
-                val mimeTypes = mimeTypesForChooser(acceptTypes)
-                if (mimeTypes.size == 1) {
-                    intent.type = mimeTypes[0]
-                    intent.removeExtra(Intent.EXTRA_MIME_TYPES)
-                } else if (mimeTypes.size > 1) {
-                    intent.type = "*/*"
-                    intent.putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
-                }
-
-                if (fileChooserParams.mode == FileChooserParams.MODE_OPEN_MULTIPLE) {
-                    intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                }
-
-                launchChooser(intent)
+                launchChooser(
+                    buildFilePickerIntent(
+                        acceptTypes,
+                        fileChooserParams.mode == FileChooserParams.MODE_OPEN_MULTIPLE,
+                        wantsImage,
+                        wantsVideo,
+                    ),
+                )
                 return true
             }
         }
@@ -421,17 +466,72 @@ class MainActivity : AppCompatActivity() {
         return mapped.toTypedArray()
     }
 
-    private fun openImagePicker() {
-        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "image/*"
+    private fun buildFilePickerIntent(
+        acceptTypes: List<String>,
+        multiple: Boolean,
+        wantsImage: Boolean,
+        wantsVideo: Boolean,
+    ): Intent {
+        val mediaOnly = acceptTypes.isNotEmpty() && acceptTypes.all { type ->
+            type.startsWith("image/") || type.startsWith("video/") ||
+                type == ".jpg" || type == ".jpeg" || type == ".png" || type == ".webp" || type == ".gif" ||
+                type == ".mp4" || type == ".mov" || type == ".webm" || type == ".3gp"
         }
-        launchChooser(intent)
+        if (mediaOnly && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val pick = Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                when {
+                    wantsImage && !wantsVideo -> type = "image/*"
+                    wantsVideo && !wantsImage -> type = "video/*"
+                }
+                if (multiple) {
+                    putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, MediaStore.getPickImagesMaxLimit())
+                }
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            if (pick.resolveActivity(packageManager) != null) return pick
+        }
+
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        applyAcceptTypes(intent, acceptTypes)
+        if (multiple) intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        return intent
+    }
+
+    private fun applyAcceptTypes(intent: Intent, acceptTypes: List<String>) {
+        val mimeTypes = mimeTypesForChooser(acceptTypes)
+        val specific = mimeTypes.filterNot { it.endsWith("/*") }
+        when {
+            specific.size == 1 && mimeTypes.size == 1 -> {
+                intent.type = specific[0]
+                intent.removeExtra(Intent.EXTRA_MIME_TYPES)
+            }
+            mimeTypes.size > 1 -> {
+                intent.type = "*/*"
+                intent.putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
+            }
+            mimeTypes.size == 1 -> {
+                intent.type = mimeTypes[0]
+                intent.removeExtra(Intent.EXTRA_MIME_TYPES)
+            }
+            else -> {
+                intent.type = "*/*"
+                intent.removeExtra(Intent.EXTRA_MIME_TYPES)
+            }
+        }
+    }
+
+    private fun openImagePicker() {
+        launchChooser(buildFilePickerIntent(listOf("image/*"), multiple = false, wantsImage = true, wantsVideo = false))
     }
 
     private fun launchChooser(intent: Intent) {
+        val wrapper = Intent(this, FileChooserActivity::class.java)
+            .putExtra(FileChooserActivity.EXTRA_TARGET, intent)
         try {
-            fileChooserLauncher.launch(Intent.createChooser(intent, getString(R.string.choose_file)))
+            fileChooserLauncher.launch(wrapper)
         } catch (_: ActivityNotFoundException) {
             finishFileChooser(null)
         }
@@ -440,7 +540,25 @@ class MainActivity : AppCompatActivity() {
     private fun finishFileChooser(uris: Array<Uri>?) {
         val callback = filePathCallback
         filePathCallback = null
+        if (uris != null) grantChosenUris(uris)
         callback?.onReceiveValue(uris)
+    }
+
+    private fun grantChosenUris(uris: Array<Uri>) {
+        val webPackage = try {
+            WebView.getCurrentWebViewPackage()?.packageName
+        } catch (_: Exception) {
+            null
+        }
+        for (uri in uris) {
+            try {
+                grantUriPermission(packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (!webPackage.isNullOrBlank()) {
+                    grantUriPermission(webPackage, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun openCamera(): Boolean {
@@ -486,6 +604,73 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateBackNavigationState() {
         backPressedCallback.isEnabled = webView.canGoBack()
+    }
+
+    private fun startAppDownload(
+        url: String,
+        userAgent: String?,
+        contentDisposition: String?,
+        mimeType: String?,
+    ) {
+        if (url.startsWith("blob:")) {
+            webView.evaluateJavascript(AppDownloads.blobScript(url), null)
+            return
+        }
+        if (url.startsWith("data:")) {
+            saveDataDownload(url)
+            return
+        }
+        val id = AppDownloads.enqueue(this, url, userAgent, contentDisposition, mimeType)
+        if (id == null) {
+            Toast.makeText(this, R.string.download_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        Toast.makeText(this, R.string.download_started, Toast.LENGTH_SHORT).show()
+        if (url.contains("/api/company/deal-backup")) {
+            watchBackupDownload(id)
+        }
+    }
+
+    private fun saveDataDownload(dataUrl: String) {
+        val saved = AppDownloads.saveDataUrl(this, dataUrl, null)
+        Toast.makeText(
+            this,
+            if (saved) R.string.download_started else R.string.download_failed,
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+
+    private fun watchBackupDownload(id: Long) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, intent: Intent) {
+                val finished = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+                if (finished != id) return
+                try {
+                    ctx.unregisterReceiver(this)
+                } catch (_: Exception) {
+                }
+                val manager = ctx.getSystemService(DownloadManager::class.java) ?: return
+                val cursor = manager.query(DownloadManager.Query().setFilterById(id)) ?: return
+                cursor.use {
+                    if (!it.moveToFirst()) return
+                    val status = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    if (status != DownloadManager.STATUS_SUCCESSFUL) return
+                }
+                runOnUiThread {
+                    if (isDestroyed) return@runOnUiThread
+                    webView.evaluateJavascript(
+                        "document.cookie='deal-backup-ready=1; Path=/; Max-Age=120; SameSite=Lax'",
+                        null,
+                    )
+                }
+            }
+        }
+        val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            applicationContext.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            applicationContext.registerReceiver(receiver, filter)
+        }
     }
 
     private fun openExternalUrl(url: String) {

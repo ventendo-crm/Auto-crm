@@ -20,3 +20,4 @@ app/google-services.json
 # Keystore
 *.jks
 *.keystore
+keystore.properties

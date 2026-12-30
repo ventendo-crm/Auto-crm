@@ -10,6 +10,14 @@
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
         </intent>
+        <intent>
+            <action android:name="android.provider.action.PICK_IMAGES" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.OPEN_DOCUMENT" />
+            <category android:name="android.intent.category.OPENABLE" />
+            <data android:mimeType="*/*" />
+        </intent>
     </queries>
 
     <application
@@ -40,6 +48,12 @@
                 <data android:scheme="https" android:host="importcrm.ru" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".FileChooserActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.ImportCRM.FileChooser" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

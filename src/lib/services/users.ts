@@ -1,4 +1,4 @@
-import { hashPassword } from "@/lib/auth";
+import { hashPassword, verifyPassword } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ROLES, RoleName } from "@/lib/permissions";
 import { createAuditLog } from "@/lib/services/audit";
@@ -238,4 +238,87 @@ export async function deleteUser(params: { actorId: string; userId: string }) {
 
 export async function deleteManagerUser(params: { actorId: string; userId: string }) {
   return deleteUser(params);
+}
+
+const DELETED_ACCOUNT_NAME = "Удалённый пользователь";
+
+export async function deleteOwnAccount(params: { userId: string; password: string }) {
+  const user = await prisma.user.findUnique({
+    where: { id: params.userId },
+    select: {
+      id: true,
+      companyId: true,
+      email: true,
+      passwordHash: true,
+      isPlatformAdmin: true,
+      role: { select: { name: true } },
+    },
+  });
+
+  if (!user) {
+    throw new Error("NOT_FOUND");
+  }
+
+  const valid = await verifyPassword(params.password, user.passwordHash);
+  if (!valid) {
+    throw new Error("Неверный пароль");
+  }
+
+  if (user.isPlatformAdmin) {
+    throw new Error("Этот аккаунт удаляет администратор платформы");
+  }
+
+  if (user.role.name === ROLES.ADMIN) {
+    const adminCount = await prisma.user.count({
+      where: { companyId: user.companyId, role: { name: ROLES.ADMIN } },
+    });
+    if (adminCount <= 1) {
+      throw new Error("Нельзя удалить единственного администратора компании. Сначала назначьте другого.");
+    }
+  }
+
+  const passwordHash = await hashPassword(`${user.id}-${Date.now()}-deleted`);
+  const email = `deleted.${user.id}@deleted.invalid`;
+
+  await prisma.$transaction(async (tx) => {
+    await tx.deal.updateMany({
+      where: { managerId: user.id },
+      data: { managerId: null },
+    });
+    await tx.deal.updateMany({
+      where: { clientUserId: user.id },
+      data: { clientUserId: null },
+    });
+    await tx.dealManagerAssignment.deleteMany({ where: { managerId: user.id } });
+    await tx.managerLink.deleteMany({
+      where: { OR: [{ userAId: user.id }, { userBId: user.id }] },
+    });
+    await tx.notification.deleteMany({ where: { userId: user.id } });
+    await tx.pushSubscription.deleteMany({ where: { userId: user.id } });
+    await tx.fcmDevice.deleteMany({ where: { userId: user.id } });
+    await tx.user.update({
+      where: { id: user.id },
+      data: {
+        name: DELETED_ACCOUNT_NAME,
+        email,
+        passwordHash,
+        telegramChatId: null,
+        telegramLinkToken: null,
+        telegramLinkTokenExpiresAt: null,
+        maxUserId: null,
+        passwordResetTokenHash: null,
+        passwordResetTokenExpiresAt: null,
+      },
+    });
+  });
+
+  await createAuditLog({
+    userId: user.id,
+    companyId: user.companyId,
+    entity: "User",
+    entityId: user.id,
+    action: "DELETE",
+    oldValue: { email: user.email, role: user.role.name },
+    newValue: { anonymized: true },
+  });
 }
