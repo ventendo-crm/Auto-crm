@@ -1,7 +1,8 @@
 "use client";
 
 import { ExternalLink, Loader2 } from "lucide-react";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { CustomsEstimateSnapshot } from "@/components/calculator/customs-estimate-snapshot";
 import { ZoomableImage } from "@/components/media/zoomable-image";
 import { SwipeGallery } from "@/components/media/swipe-gallery";
 import {
@@ -18,6 +19,7 @@ import {
   type PublicCalculatorOffer,
   type PublicCalculatorOfferItem,
 } from "@/lib/calculator/offer-share";
+import { calculateCustoms } from "@/lib/customs-calculator";
 
 function formatExpiry(iso: string) {
   try {
@@ -70,6 +72,24 @@ function SourceListingLink({ href }: { href: string }) {
   );
 }
 
+function OfferEstimateText({ item }: { item: PublicCalculatorOfferItem }) {
+  const result = useMemo(
+    () => (item.calc ? calculateCustoms(item.calc) : null),
+    [item.calc],
+  );
+  if (!item.calc || !result) return null;
+
+  return (
+    <section className="space-y-3">
+      <div>
+        <h2 className="text-base font-semibold">Подробный расчёт</h2>
+        <p className="text-xs text-muted-foreground">ВТБ, таможня, доставка</p>
+      </div>
+      <CustomsEstimateSnapshot input={item.calc} result={result} />
+    </section>
+  );
+}
+
 function OfferItemBlocks({
   item,
   estimateOpen,
@@ -80,6 +100,12 @@ function OfferItemBlocks({
   onEstimateOpenChange: (open: boolean) => void;
 }) {
   const photoLabels = item.photoUrls.map((_, index) => `Фото ${index + 1}`);
+  const estimateResult = useMemo(
+    () => (item.calc ? calculateCustoms(item.calc) : null),
+    [item.calc],
+  );
+  const showEstimateText = Boolean(item.calc && estimateResult);
+  const showEstimateImage = Boolean(item.estimateUrl) && !showEstimateText;
 
   return (
     <>
@@ -102,7 +128,8 @@ function OfferItemBlocks({
             ) : null}
           </section>
         ) : null,
-        item.estimateUrl ? (
+        showEstimateText ? <OfferEstimateText key="estimate-text" item={item} /> : null,
+        showEstimateImage && item.estimateUrl ? (
           <section key="estimate" className="space-y-2">
             <h2 className="text-base font-semibold">Расчёт стоимости</h2>
             <button

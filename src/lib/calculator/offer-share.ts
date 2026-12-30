@@ -23,6 +23,7 @@ export type PublicCalculatorOfferItem = {
   totalLabel: string | null;
   photoUrls: string[];
   estimateUrl: string | null;
+  calc: import("@/lib/customs-calculator").CustomsCalculatorInput | null;
 };
 
 export type PublicCalculatorOffer = {
